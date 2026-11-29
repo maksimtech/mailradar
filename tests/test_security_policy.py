@@ -33,8 +33,13 @@ def test_the_email_channel_comes_first_with_its_key():
     assert reporting.index("security@maksimtech.com") < reporting.index("security/advisories/new")
 
 
-def test_private_vulnerability_reporting_links_this_repository():
-    assert f"<https://github.com/maksimtech/{REPO}/security/advisories/new>" in POLICY
+REPORT_LINK = re.compile(r"<(https://github\.com/maksimtech/[A-Za-z0-9_.-]+/security/advisories/new)>")
+
+
+def test_private_vulnerability_reporting_links_this_repository_once():
+    # Compared as a whole list, not searched for as a substring: CodeQL reads
+    # `"https://github.com/..." in text` as URL sanitisation and flags it.
+    assert REPORT_LINK.findall(POLICY) == [f"https://github.com/maksimtech/{REPO}/security/advisories/new"]
 
 
 def test_no_other_repository_is_linked_for_reports():
