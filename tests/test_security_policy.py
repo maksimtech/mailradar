@@ -29,7 +29,8 @@ def _flat(text: str) -> str:
 def test_the_email_channel_comes_first_with_its_key():
     reporting = POLICY.split("## Reporting a vulnerability", 1)[1].split("\n## ", 1)[0]
     assert "<security@maksimtech.com>" in reporting
-    assert "keys.openpgp.org" in reporting
+    # A pattern, not a substring: CodeQL reads `"host.name" in text` as URL sanitisation.
+    assert re.search(r"\bkeys\.openpgp\.org\b", reporting)
     assert reporting.index("security@maksimtech.com") < reporting.index("security/advisories/new")
 
 
