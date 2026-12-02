@@ -176,6 +176,15 @@ and `tests/test_version_contract.py` has been enforcing the real form all along.
   pointing at a name with no SPF record, made each customer's domain a permerror ("receivers
   apply no SPF", 0 points), although receivers evaluate it as `-all`. A syntax error after `all`
   is still a permerror: §4.6 checks the whole record before evaluating it.
+- **An include of a record that passes every server is reported as `+all` (#198).** `include:`
+  matches when the record it pulls in gives `pass` (RFC 7208 §5.2), so an included `+all`, bare
+  `all` or `ip4:0.0.0.0/0`/`ip6:::/0` lets every server through before the domain's `-all`.
+  MailRadar caught that in the domain's own record and in redirect= targets, and not one include
+  down: `v=spf1 include:esp.example.org -all` with `esp.example.org` at `v=spf1 +all` scored 20
+  with no issue. Through pass includes only, at any depth and behind a redirect=, such a record
+  now scores 0 with "any server can send as this domain!", naming the include and the path, and
+  `~all` under DMARC `p=reject` (#141) is not excused for it. A qualified include
+  (`~include:`, `?include:`) of an open record is #199.
 - **A DKIM key with `h=sha1` no longer scores as a working key (#190).** `h=` lists the hash
   algorithms a key may be used with (RFC 6376 §3.6.1), and RFC 8301 §3.1 forbids verifiers to
   accept rsa-sha1: with `h=sha1` no signature made with the key counts. It scored 15 points, as a

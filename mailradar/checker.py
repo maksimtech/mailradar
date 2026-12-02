@@ -895,6 +895,9 @@ class _SPFWalk:
     ranges: list[_SPFRange] = field(default_factory=list)
     # Permerrors in the records pulled in (RFC 7208 §5.2, §6.1)
     errors: list[str] = field(default_factory=list)
+    # Included records, reached through pass includes only, that pass every
+    # sender: the include then matches for everyone, as +all does (#198)
+    open: list[str] = field(default_factory=list)
     records: dict[str, str | None] = field(default_factory=dict)
 
     @property
@@ -923,7 +926,8 @@ def _spf_walk(terms: list[tuple[str, str, str]]) -> _SPFWalk:
 
 
 def _spf_visit(walk: _SPFWalk, terms: list[tuple[str, str, str]], top_term: str,
-               through: tuple[str, ...], denied: tuple[IPNetwork, ...], authorising: bool) -> None:
+               through: tuple[str, ...], denied: tuple[IPNetwork, ...], authorising: bool,
+               included: bool = False) -> None:
     """
     One record's terms in evaluation order: the first mechanism that matches
     decides, nothing after `all` is tested (RFC 7208 §4.6.2, §5.1), and
@@ -938,11 +942,19 @@ def _spf_visit(walk: _SPFWalk, terms: list[tuple[str, str, str]], top_term: str,
     doubt nothing is collected: a "redundant" note must hold for every
     address of the range. Ranges with another result are kept in `denied`,
     and only exclude the addresses they cover.
+
+    `included` holds once an include: is on the path. A pass `all` or a pass
+    /0 range reached here while `authorising` holds makes the domain's
+    include match for every sender (§5.2): noted in `walk.open`. Without an
+    include on the path, the record is the domain's own or a redirect=
+    target, whose `all` and /0 ranges check_spf already reads.
     """
     denied_here = list(denied)
     for qualifier, name, rest in terms:
         passes = qualifier in ("", "+")
         if name == "all":
+            if included and authorising and passes:
+                walk.open.append(_spf_open_include(top_term, through, f"ends in {qualifier}all"))
             # Evaluation ends here: what follows is never tested, so it is
             # neither counted nor followed, and redirect= is ignored when the
             # record has `all` (§5.1, §6.1). Its syntax was already checked.
@@ -954,6 +966,11 @@ def _spf_visit(walk: _SPFWalk, terms: list[tuple[str, str, str]], top_term: str,
                     denied_here.append(found[1])
                 elif top_term:
                     walk.ranges.append(_SPFRange(top_term, through, found[1], tuple(denied_here)))
+                    if included and found[1].prefixlen == 0:
+                        family = "IPv4" if name == "ip4" else "IPv6"
+                        walk.open.append(_spf_open_include(
+                            top_term, through, f"has {qualifier}{name}:{found[0]}", family
+                        ))
             continue
         if name not in _SPF_LOOKUP_TERMS or name == "redirect":
             continue
@@ -962,7 +979,7 @@ def _spf_visit(walk: _SPFWalk, terms: list[tuple[str, str, str]], top_term: str,
             return
         if name == "include":
             _spf_follow(walk, f"include:{rest[1:]}", rest[1:], top_term, through, tuple(denied_here),
-                        authorising and passes)
+                        authorising and passes, included=True)
             if walk.over_limit:
                 return
         if not passes:
@@ -972,11 +989,26 @@ def _spf_visit(walk: _SPFWalk, terms: list[tuple[str, str, str]], top_term: str,
         walk.lookups += 1
         if walk.over_limit:
             return
-        _spf_follow(walk, f"redirect={redirect}", redirect, top_term, through, tuple(denied_here), authorising)
+        _spf_follow(walk, f"redirect={redirect}", redirect, top_term, through, tuple(denied_here), authorising,
+                    included=included)
+
+
+def _spf_open_include(top_term: str, through: tuple[str, ...], what: str, family: str = "") -> str:
+    """The issue for an included record that passes every sender (#198).
+
+    `through` ends with the record itself; the record `top_term` names comes
+    first on the path when the open one is further down.
+    """
+    named = top_term.partition(":")[2] or top_term.partition("=")[2]
+    record = through[-1] if through else named
+    hops = (named, *through[:-1]) if through else ()
+    path = "".join(f", through {hop}" for hop in hops)
+    every = f"every {family} address" if family else "every address"
+    return f"SPF {top_term} passes {every}: {record} {what}{path} — any server can send as this domain!"
 
 
 def _spf_follow(walk: _SPFWalk, term: str, target: str, top_term: str, through: tuple[str, ...],
-                denied: tuple[IPNetwork, ...], authorising: bool) -> None:
+                denied: tuple[IPNetwork, ...], authorising: bool, included: bool = False) -> None:
     """The record `term` (include:x or redirect=x) pulls in from `target`, visited."""
     if _spf_macro(target):
         walk.unexpanded.append(term)
@@ -996,9 +1028,9 @@ def _spf_follow(walk: _SPFWalk, term: str, target: str, top_term: str, through: 
         )
         return
     if top_term:
-        _spf_visit(walk, _spf_terms(record), top_term, (*through, target), denied, authorising)
+        _spf_visit(walk, _spf_terms(record), top_term, (*through, target), denied, authorising, included)
     else:
-        _spf_visit(walk, _spf_terms(record), term, (), denied, authorising)
+        _spf_visit(walk, _spf_terms(record), term, (), denied, authorising, included)
 
 
 def _within(inner: IPNetwork, outer: IPNetwork) -> bool:
@@ -1143,7 +1175,7 @@ def check_spf(domain: str) -> SPFResult:
         via = f" via redirect={target}"
         open_ranges += [f"{term}{via}" for term in _spf_open_ranges(redirected)]
 
-    _apply_spf_verdict(result, terms, via, unexpanded, tuple(open_ranges))
+    _apply_spf_verdict(result, terms, via, unexpanded, tuple(open_ranges), tuple(walk.open))
     result.notes.extend(_spf_range_notes(terms, walk.ranges))
     if walk.unexpanded:
         result.notes.append(
@@ -1178,7 +1210,8 @@ def _spf_open_ranges(terms: list[tuple[str, str, str]]) -> list[str]:
 
 
 def _apply_spf_verdict(result: SPFResult, terms: list[tuple[str, str, str]], via: str = "",
-                       unexpanded: str = "", open_ranges: tuple[str, ...] = ()) -> None:
+                       unexpanded: str = "", open_ranges: tuple[str, ...] = (),
+                       open_includes: tuple[str, ...] = ()) -> None:
     """
     Score and annotate `result` from its `all` mechanism and the record's
     `terms`. No DNS: the lookups, which may change `all_mechanism` through
@@ -1186,7 +1219,8 @@ def _apply_spf_verdict(result: SPFResult, terms: list[tuple[str, str, str]], via
     redirect= the `all` came from, if it did, and `unexpanded` the redirect=
     with a macro the verdict was handed to, which could not be followed.
     `open_ranges` are the /0 ranges of the records redirect= led to; the
-    record's own are read from `terms`.
+    record's own are read from `terms`. `open_includes` are the issues for
+    included records that pass every sender, which the walk found.
     """
     if result.all_mechanism == "-all":
         result.permissive = False
@@ -1227,6 +1261,12 @@ def _apply_spf_verdict(result: SPFResult, terms: list[tuple[str, str, str]], via
                 f"SPF {term} passes every {family} address, as +all does — "
                 "any server can send as this domain!"
             )
+        # An include matches when its record passes (RFC 7208 §5.2): one that
+        # passes every sender lets every sender through before -all (#198)
+        for issue in open_includes:
+            result.permissive = True
+            result.score = 0
+            result.issues.append(issue)
 
 
 def _ed25519_bits(key: str) -> int:
