@@ -150,6 +150,8 @@ def test_provision_dict_round_trip():
         "sha256": hashlib.sha256(b"a) testo;").hexdigest(),
         "fetched_at": "2026-09-19T14:00:00Z",
         "celex": "32016R0679",
+        # How the text was normalised before hashing (law_fetcher.NORMALISATION)
+        "normalisation": 2,
     }
     assert Provision.from_dict(p.to_dict()) == p
 
