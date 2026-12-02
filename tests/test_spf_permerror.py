@@ -269,3 +269,13 @@ class TestDomainSpec:
         assert result.permerror is False
         assert not any("permerror" in issue for issue in result.issues)
         assert result.score == 20
+
+    def test_a_name_that_is_not_ascii_is_not_a_domain_spec(self):
+        """An internationalised name written as UTF-8, not as its A-label (xn--):
+        §7.1 allows visible ASCII only."""
+        from mailradar.checker import _spf_domain_spec_problem
+
+        assert _spf_domain_spec_problem(f"m{chr(0xFC)}nchen.example") == (
+            "has a character that is not visible ASCII (RFC 7208 §7.1)"
+        )
+        assert _spf_domain_spec_problem("xn--mnchen-3ya.example") is None
