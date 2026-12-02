@@ -169,6 +169,11 @@ and `tests/test_version_contract.py` has been enforcing the real form all along.
 
 ### Fixed
 
+- **A nested Normattiva point no longer overwrites the point that holds it (#209).** Every
+  `pointedList-rest-akn` at any depth in a paragraph was read as one of its points, so a list
+  inside point `a)` whose first item is also `a)` was written over it: the cited `(1)(a)` would
+  have carried the sub-point alone. Only the outermost lists are the paragraph's points now; a
+  nested one stays in the text of its point. Latent: no recorded Normattiva page has nested lists.
 - **An SPF domain-spec or macro RFC 7208 does not allow is a permerror (#207).** Only the presence of a
   domain was checked, so `a:mail` kept 20 points where receivers, and pyspf, answer permerror.
   - **What is checked now (§7.1):** every domain-spec ends in `.` and a top-level label, or in a macro.
