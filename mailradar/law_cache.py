@@ -7,7 +7,8 @@ Stored in ~/.mailradar/law_cache.json (or $MAILRADAR_HOME/law_cache.json):
       "checked_at": "2026-10-01T09:30:00Z",
       "entries": [
         {"article": "32(1)(a)", "text": "...", "sha256": "...",
-         "fetched_at": "2026-09-19T14:00:00Z", "celex": "32016R0679"}
+         "fetched_at": "2026-09-19T14:00:00Z", "celex": "32016R0679",
+         "normalisation": 2}
       ]
     }
 
@@ -15,12 +16,17 @@ An entry keeps the fetched_at of the first download of its wording: an audit
 that finds the same text on EUR-Lex only updates checked_at, so the version
 date in reports changes only when the law text does. Entries are keyed by
 (celex, article), since article numbers repeat across acts.
+
+`normalisation` is how the text was normalised before hashing
+(law_fetcher.NORMALISATION); an entry without it is from version 1. An entry
+of an older version is replaced without being reported as changed.
 """
 from __future__ import annotations
 
 import json
 import os
 import tempfile
+from dataclasses import replace
 from pathlib import Path
 
 from mailradar.law_fetcher import Provision, text_sha256
@@ -64,14 +70,21 @@ def merge(
         (provisions, changed): an entry whose text did not change keeps its
         fetched_at; for each one whose text changed, the SHA-256 of the
         previous text.
+
+    An entry hashed by an older normalisation (law_fetcher.NORMALISATION) is
+    not compared: its hash moved because of the code, not of the law, so it is
+    replaced without being reported as changed. One whose text hashes the same
+    both ways keeps its date and takes the current version.
     """
     provisions = dict(cached)
     changed = {}
     for key, provision in fresh.items():
         old = provisions.get(key)
         if old is not None and old.sha256 == provision.sha256:
+            if old.normalisation != provision.normalisation:
+                provisions[key] = replace(old, normalisation=provision.normalisation)
             continue
-        if old is not None:
+        if old is not None and old.normalisation >= provision.normalisation:
             changed[key] = old.sha256
         provisions[key] = provision
     return provisions, changed
