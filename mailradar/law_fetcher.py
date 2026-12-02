@@ -442,6 +442,21 @@ def _without_update_marks(text: str) -> str:
     return normalize_text(_CLOSING_HALF.sub("", _OPENING_HALF.sub(" ", text)))
 
 
+def _outermost(node: _Element, cls: str) -> Iterator[_Element]:
+    """The elements of class `cls` inside `node`, not those inside them.
+
+    A paragraph's points are its outermost lists; a list inside a point is part
+    of that point's text. Read at every depth, a nested "a)" was written over
+    the point "a)" that holds it (#209).
+    """
+    for child in node.children:
+        if isinstance(child, _Element):
+            if cls in child.classes:
+                yield child
+            else:
+                yield from _outermost(child, cls)
+
+
 def _parse_normattiva_article(root: _Element, number: str) -> dict[str, str]:
     """
     Normattiva layout (Akoma Ntoso): <h2 class="article-num-akn" id="art_20">
@@ -464,7 +479,7 @@ def _parse_normattiva_article(root: _Element, number: str) -> dict[str, str]:
             match = _PARAGRAPH.match(_without_update_marks(_text(num)) + " ") if num is not None else None
             paragraph = match.group(1) if match else None   # "3", "3-bis"
             points = {}
-            for item in (e for e in _elements(comma) if "pointedList-rest-akn" in e.classes):
+            for item in _outermost(comma, "pointedList-rest-akn"):
                 point = _without_update_marks(_text(item))
                 letter = _POINT.match(point)
                 if letter and paragraph is not None:
