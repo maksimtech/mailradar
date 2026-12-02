@@ -169,6 +169,17 @@ and `tests/test_version_contract.py` has been enforcing the real form all along.
 
 ### Fixed
 
+- **An SPF domain-spec or macro RFC 7208 does not allow is a permerror (#207).** Only the presence of a
+  domain was checked, so `a:mail` kept 20 points where receivers, and pyspf, answer permerror.
+  - **What is checked now (§7.1):** every domain-spec ends in `.` and a top-level label, or in a macro.
+    A macro uses one of the letters `slodiphcrtv`, and `c`, `r` and `t` only in exp text (§7.2). A
+    `%` starts a macro, and every other character is visible ASCII. The value of an unknown modifier
+    is a macro-string.
+  - **How it was checked:** the parser reads each term once, left to right, with no pattern that can
+    backtrack on a record a third party wrote. The 39 recorded SPF records all stay valid. Against
+    pyspf, on 10,614 generated terms, the two disagree only where the RFC grammar is on
+    mailradar's side: a macro left open, which pyspf lets through, and a domain-spec that ends in
+    `%%`, `%_` or `%-`, which pyspf refuses.
 - **A certificate that does not verify on the MTA-STS policy host or the BIMI logo host is a finding,
   not "no answer" (#205).** httpx raises the same `ConnectError` for a network that did not answer
   and for a server that answered with a certificate nobody accepts, and both left the check not
