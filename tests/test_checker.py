@@ -1065,6 +1065,21 @@ class TestHTTPFailures:
         assert mentions(finding, "amplify.valimail.com")
         assert "unable to get local issuer certificate" in finding
 
+    def test_a_bimi_logo_host_dns_does_not_know_is_a_finding(self, monkeypatch):
+        """As for the MTA-STS policy host: the connection fails and DNS has no address for
+        the logo's host, so no server could have answered."""
+        from mailradar import checker
+
+        _no_proxy_answers(monkeypatch)
+        record = "v=BIMI1; l=https://logo.no-host.example.com/logo.svg"
+        monkeypatch.setattr(checker, "_query_txt",
+                            lambda name: [record] if name == "default._bimi.example.com" else [])
+        monkeypatch.setattr(checker, "_has_address", lambda host: False)
+        result = check_bimi("example.com")
+        assert result.error == ""
+        assert any(mentions(issue, "logo.no-host.example.com") and "does not exist in DNS" in issue
+                   for issue in result.issues)
+
     def test_only_a_certificate_failure_under_the_error_is_a_rejected_certificate(self):
         """Read down the whole chain, `from` and implicit, and stop on one that loops."""
         import ssl
