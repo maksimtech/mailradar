@@ -1,0 +1,140 @@
+{
+ "_derived": {
+  "from": "dns/example_com.json, example.com. TXT (recorded 2026-10-07): SPF record \"v=spf1 -all\"",
+  "changed": "one name per domain-spec or macro-string RFC 7208 §7.1 does not allow, each in a record that is otherwise valid: a name with no top-level label (a:mail, mx:localhost, redirect=mail), an all-numeric top-level label, a macro letter that does not exist (%{z}), c and t outside exp text (§7.2), a CIDR length on include:, a % that starts no macro, a macro left open; plus a record whose every macro is allowed, which must stay valid. Documentation addresses (RFC 5737)"
+ },
+ "responses": [
+  [
+   "opcode QUERY",
+   "rcode NOERROR",
+   "flags QR RD RA",
+   ";QUESTION",
+   "no-tld.example.com. IN TXT",
+   ";ANSWER",
+   "no-tld.example.com. 300 IN TXT \"v=spf1 ip4:192.0.2.0/24 a:mail -all\"",
+   ";AUTHORITY",
+   ";ADDITIONAL"
+  ],
+  [
+   "opcode QUERY",
+   "rcode NOERROR",
+   "flags QR RD RA",
+   ";QUESTION",
+   "mx-localhost.example.com. IN TXT",
+   ";ANSWER",
+   "mx-localhost.example.com. 300 IN TXT \"v=spf1 ip4:192.0.2.0/24 mx:localhost -all\"",
+   ";AUTHORITY",
+   ";ADDITIONAL"
+  ],
+  [
+   "opcode QUERY",
+   "rcode NOERROR",
+   "flags QR RD RA",
+   ";QUESTION",
+   "unknown-macro.example.com. IN TXT",
+   ";ANSWER",
+   "unknown-macro.example.com. 300 IN TXT \"v=spf1 ip4:192.0.2.0/24 exists:%{z}.example.com -all\"",
+   ";AUTHORITY",
+   ";ADDITIONAL"
+  ],
+  [
+   "opcode QUERY",
+   "rcode NOERROR",
+   "flags QR RD RA",
+   ";QUESTION",
+   "crt-macro.example.com. IN TXT",
+   ";ANSWER",
+   "crt-macro.example.com. 300 IN TXT \"v=spf1 ip4:192.0.2.0/24 a:%{c}.example.com -all\"",
+   ";AUTHORITY",
+   ";ADDITIONAL"
+  ],
+  [
+   "opcode QUERY",
+   "rcode NOERROR",
+   "flags QR RD RA",
+   ";QUESTION",
+   "crt-exp.example.com. IN TXT",
+   ";ANSWER",
+   "crt-exp.example.com. 300 IN TXT \"v=spf1 ip4:192.0.2.0/24 exp=%{t}.example.com -all\"",
+   ";AUTHORITY",
+   ";ADDITIONAL"
+  ],
+  [
+   "opcode QUERY",
+   "rcode NOERROR",
+   "flags QR RD RA",
+   ";QUESTION",
+   "include-cidr.example.com. IN TXT",
+   ";ANSWER",
+   "include-cidr.example.com. 300 IN TXT \"v=spf1 ip4:192.0.2.0/24 include:_spf.example.com/24 -all\"",
+   ";AUTHORITY",
+   ";ADDITIONAL"
+  ],
+  [
+   "opcode QUERY",
+   "rcode NOERROR",
+   "flags QR RD RA",
+   ";QUESTION",
+   "lone-percent.example.com. IN TXT",
+   ";ANSWER",
+   "lone-percent.example.com. 300 IN TXT \"v=spf1 ip4:192.0.2.0/24 foo=% -all\"",
+   ";AUTHORITY",
+   ";ADDITIONAL"
+  ],
+  [
+   "opcode QUERY",
+   "rcode NOERROR",
+   "flags QR RD RA",
+   ";QUESTION",
+   "redirect-no-tld.example.com. IN TXT",
+   ";ANSWER",
+   "redirect-no-tld.example.com. 300 IN TXT \"v=spf1 ip4:192.0.2.0/24 redirect=mail\"",
+   ";AUTHORITY",
+   ";ADDITIONAL"
+  ],
+  [
+   "opcode QUERY",
+   "rcode NOERROR",
+   "flags QR RD RA",
+   ";QUESTION",
+   "unclosed-macro.example.com. IN TXT",
+   ";ANSWER",
+   "unclosed-macro.example.com. 300 IN TXT \"v=spf1 ip4:192.0.2.0/24 exists:%{i.example.com -all\"",
+   ";AUTHORITY",
+   ";ADDITIONAL"
+  ],
+  [
+   "opcode QUERY",
+   "rcode NOERROR",
+   "flags QR RD RA",
+   ";QUESTION",
+   "numeric-tld.example.com. IN TXT",
+   ";ANSWER",
+   "numeric-tld.example.com. 300 IN TXT \"v=spf1 ip4:192.0.2.0/24 a:mail.example.123 -all\"",
+   ";AUTHORITY",
+   ";ADDITIONAL"
+  ],
+  [
+   "opcode QUERY",
+   "rcode NOERROR",
+   "flags QR RD RA",
+   ";QUESTION",
+   "dot-after-macro.example.com. IN TXT",
+   ";ANSWER",
+   "dot-after-macro.example.com. 300 IN TXT \"v=spf1 ip4:192.0.2.0/24 exists:%{i}._spf.%{d2}. -all\"",
+   ";AUTHORITY",
+   ";ADDITIONAL"
+  ],
+  [
+   "opcode QUERY",
+   "rcode NOERROR",
+   "flags QR RD RA",
+   ";QUESTION",
+   "valid-macros.example.com. IN TXT",
+   ";ANSWER",
+   "valid-macros.example.com. 300 IN TXT \"v=spf1 ip4:192.0.2.0/24 exists:%{ir}.%{v}._spf.%{d2} exists:%{l1r-}.users.example.com. a:%{d}.example.com/24 foo=%{s}%%%_%- exp=explain.%{D} -all\"",
+   ";AUTHORITY",
+   ";ADDITIONAL"
+  ]
+ ]
+}

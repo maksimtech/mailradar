@@ -811,15 +811,66 @@ _SPF_MECHANISMS = frozenset({"all", "include", "a", "mx", "ptr", "ip4", "ip6", "
 _SPF_MODIFIER = re.compile(r"([a-z][a-z0-9_.-]*)=(.*)", re.IGNORECASE)
 # `a` and `mx`: an optional domain, then the dual-cidr-length of §5.3
 _SPF_A_MX = re.compile(
-    r"(?::[^/]+)?(?:/(?P<ip4>0|[1-9][0-9]?))?(?://(?P<ip6>0|[1-9][0-9]{0,2}))?"
+    r"(?::(?P<domain>[^/]+))?(?:/(?P<ip4>0|[1-9][0-9]?))?(?://(?P<ip6>0|[1-9][0-9]{0,2}))?"
 )
+# RFC 7208 §7.1: a macro-expand is %{letter, digits, r, delimiters}, or %%, %_, %-
+_SPF_MACRO = re.compile(r"%(?:\{(?P<letter>[A-Za-z])[0-9]*[rR]?[.\-+,/_=]*\}|[%_-])")
+_SPF_MACRO_LETTERS = frozenset("slodiphcrtv")
+# §7.2: these three are allowed only in the text an exp= record gives
+_SPF_EXP_ONLY = frozenset("crt")
+# §7.1 toplabel: letters, digits and inner hyphens, not digits alone
+_SPF_TOPLABEL = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?")
+
+
+def _spf_domain_spec_problem(spec: str, domain_end: bool = True) -> str | None:
+    """What RFC 7208 §7.1 does not allow in `spec`, a domain-spec, or, without
+    `domain_end`, the macro-string of an unknown modifier; None when it is valid.
+
+    Read once, left to right, with no pattern that can backtrack on a record a
+    third party wrote: a `%` must open a macro and every other character must
+    be visible ASCII. A domain-spec then ends in a macro, or in `.` and a
+    top-level label: `a:mail` names nothing a receiver can look up.
+    """
+    position = literal_from = 0
+    while position < len(spec):
+        if spec[position] == "%":
+            macro = _SPF_MACRO.match(spec, position)
+            if macro is None:
+                return "has a % that starts no macro (RFC 7208 §7.1)"
+            letter = (macro["letter"] or "").lower()
+            if letter and letter not in _SPF_MACRO_LETTERS:
+                return f"uses {macro[0]}, a macro RFC 7208 §7.1 does not define"
+            if letter in _SPF_EXP_ONLY:
+                return f"uses {macro[0]}, which only exp= text may use (RFC 7208 §7.2)"
+            position = literal_from = macro.end()
+        elif "!" <= spec[position] <= "~":
+            position += 1
+        else:
+            return "has a character that is not visible ASCII (RFC 7208 §7.1)"
+    if not domain_end or (literal_from and literal_from == len(spec)):
+        return None
+    # A dot after a final macro is not a domain-end either: pyspf refuses
+    # `%{d2}.` as the grammar does
+    _, dot, label = spec[literal_from:].removesuffix(".").rpartition(".")
+    if dot and _SPF_TOPLABEL.fullmatch(label) and not label.isdigit():
+        return None
+    return f"names {spec}, which is not a domain: RFC 7208 §7.1 wants a top-level label or a macro at the end"
+
+
+def _spf_mechanism_domain(name: str, rest: str) -> str | None:
+    """The domain-spec a mechanism names, if it names one."""
+    if name in ("include", "exists", "ptr"):
+        return rest[1:] or None
+    if name in ("a", "mx"):
+        match = _SPF_A_MX.fullmatch(rest)
+        return match["domain"] if match else None
+    return None
 
 
 def _spf_mechanism_valid(name: str, rest: str) -> bool:
     """What follows a known mechanism's name is what RFC 7208 §5 allows.
 
-    The domain-spec is only required to be there: macros are not expanded,
-    and a domain this cannot judge is not called an error.
+    Only the form: the domain-spec in it is `_spf_domain_spec_problem`'s.
     """
     if name == "all":
         return not rest
@@ -840,7 +891,8 @@ def _spf_syntax_errors(record: str) -> list[tuple[str, str]]:
     The terms of `record` that RFC 7208 §4.6.1 and §6 do not allow, as (term,
     what is wrong). Any one of them makes the whole record a permerror (§4.6):
     receivers do not skip a bad term and read the rest. A modifier with an
-    unknown name is allowed (§6) and is not one of them.
+    unknown name is allowed (§6) and is not one of them, as long as its value
+    is a macro-string (§7.1).
     """
     errors = []
     seen: dict[str, str] = {}
@@ -853,7 +905,11 @@ def _spf_syntax_errors(record: str) -> list[tuple[str, str]]:
                     errors.append((term, "names no domain"))
                 elif name in seen:
                     errors.append((term, f"repeats {seen[name]}: {name}= may appear only once"))
+                elif problem := _spf_domain_spec_problem(modifier[2]):
+                    errors.append((term, problem))
                 seen.setdefault(name, term)
+            elif problem := _spf_domain_spec_problem(modifier[2], domain_end=False):
+                errors.append((term, problem))
             continue
         match = _SPF_TERM.fullmatch(term)
         if not match:
@@ -868,6 +924,8 @@ def _spf_syntax_errors(record: str) -> list[tuple[str, str]]:
                 errors.append((term, f"is not an SPF mechanism{hint}"))
         elif not _spf_mechanism_valid(name, rest):
             errors.append((term, f"is not valid {name} syntax (RFC 7208 §5)"))
+        elif (spec := _spf_mechanism_domain(name, rest)) and (problem := _spf_domain_spec_problem(spec)):
+            errors.append((term, problem))
     return errors
 
 

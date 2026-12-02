@@ -224,3 +224,58 @@ class TestMechanismWrittenAsModifier:
         result = check_spf("include-equals.example.com")
         assert result.lookups == 0
         assert server.queries == ["include-equals.example.com. TXT"]
+
+
+class TestDomainSpec:
+    """RFC 7208 §7.1: a domain-spec is a macro-string that ends in `.` and a
+    top-level label, or in a macro; a macro is one of the letters `slodiphcrtv`,
+    and `c`, `r`, `t` only in exp text (§7.2). MailRadar checked only that a
+    domain was there, so `a:mail` kept 20 points where receivers answer
+    permerror, and pyspf with them."""
+
+    @pytest.mark.parametrize("domain, term", [
+        ("no-tld.example.com", "a:mail"),
+        ("mx-localhost.example.com", "mx:localhost"),
+        ("redirect-no-tld.example.com", "redirect=mail"),
+        ("numeric-tld.example.com", "a:mail.example.123"),
+        ("dot-after-macro.example.com", "exists:%{i}._spf.%{d2}."),
+        ("include-cidr.example.com", "include:_spf.example.com/24"),
+        ("unknown-macro.example.com", "exists:%{z}.example.com"),
+        ("unclosed-macro.example.com", "exists:%{i.example.com"),
+        ("crt-macro.example.com", "a:%{c}.example.com"),
+        ("crt-exp.example.com", "exp=%{t}.example.com"),
+        ("lone-percent.example.com", "foo=%"),
+    ])
+    def test_a_domain_spec_rfc_7208_does_not_allow_is_a_permerror(self, dns_replay, domain, term):
+        server = dns_replay("spf_domain_spec")
+        result = check_spf(domain)
+        assert result.permerror is True
+        assert result.score == 0
+        assert any(f"term {term} " in issue and "permerror" in issue for issue in result.issues)
+        assert server.queries == [f"{domain}. TXT"], "the record fails before anything is looked up"
+
+    def test_c_r_and_t_are_named_as_exp_text_only(self, dns_replay):
+        dns_replay("spf_domain_spec")
+        result = check_spf("crt-macro.example.com")
+        assert any("%{c}" in issue and "exp" in issue for issue in result.issues)
+
+    def test_every_allowed_macro_stays_valid(self, dns_replay):
+        """Transformers, delimiters, an upper-case letter, %%, %_ and %-, a
+        trailing dot, a domain-spec that ends in a macro, and a dual CIDR length
+        after one: a false permerror would take every point from a record that
+        works."""
+        dns_replay("spf_domain_spec")
+        result = check_spf("valid-macros.example.com")
+        assert result.permerror is False
+        assert not any("permerror" in issue for issue in result.issues)
+        assert result.score == 20
+
+    def test_a_name_that_is_not_ascii_is_not_a_domain_spec(self):
+        """An internationalised name written as UTF-8, not as its A-label (xn--):
+        §7.1 allows visible ASCII only."""
+        from mailradar.checker import _spf_domain_spec_problem
+
+        assert _spf_domain_spec_problem(f"m{chr(0xFC)}nchen.example") == (
+            "has a character that is not visible ASCII (RFC 7208 §7.1)"
+        )
+        assert _spf_domain_spec_problem("xn--mnchen-3ya.example") is None
