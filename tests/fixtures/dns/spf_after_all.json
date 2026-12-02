@@ -1,0 +1,63 @@
+{
+ "_derived": {
+  "from": "dns/spf_syntax_errors.json, itself from dns/example_com.json, example.com. TXT (recorded 2026-10-07): SPF record \"v=spf1 -all\"",
+  "changed": "terms written after all, which RFC 7208 §5.1 says are never tested and MUST be ignored: an include: of a name with no SPF record, eleven a mechanisms (one past the limit of §4.6.4 if they were counted), and an ESP's record that keeps an old include: after its own ~all, reached through the customer's include:; and an unknown mechanism after all, which is still a syntax error (§4.6 checks the whole record before evaluating it); documentation addresses (RFC 5737). The names after all are not in the recording: asking for one is a failure"
+ },
+ "responses": [
+  [
+   "opcode QUERY",
+   "rcode NOERROR",
+   "flags QR RD RA",
+   ";QUESTION",
+   "include-after-all.example.com. IN TXT",
+   ";ANSWER",
+   "include-after-all.example.com. 300 IN TXT \"v=spf1 ip4:192.0.2.1 -all include:nospf.example.org\"",
+   ";AUTHORITY",
+   ";ADDITIONAL"
+  ],
+  [
+   "opcode QUERY",
+   "rcode NOERROR",
+   "flags QR RD RA",
+   ";QUESTION",
+   "lookups-after-all.example.com. IN TXT",
+   ";ANSWER",
+   "lookups-after-all.example.com. 300 IN TXT \"v=spf1 ip4:192.0.2.1 -all a a a a a a a a a a a\"",
+   ";AUTHORITY",
+   ";ADDITIONAL"
+  ],
+  [
+   "opcode QUERY",
+   "rcode NOERROR",
+   "flags QR RD RA",
+   ";QUESTION",
+   "syntax-after-all.example.com. IN TXT",
+   ";ANSWER",
+   "syntax-after-all.example.com. 300 IN TXT \"v=spf1 ip4:192.0.2.1 -all foo:bar\"",
+   ";AUTHORITY",
+   ";ADDITIONAL"
+  ],
+  [
+   "opcode QUERY",
+   "rcode NOERROR",
+   "flags QR RD RA",
+   ";QUESTION",
+   "customer.example.com. IN TXT",
+   ";ANSWER",
+   "customer.example.com. 300 IN TXT \"v=spf1 include:esp.example.net -all\"",
+   ";AUTHORITY",
+   ";ADDITIONAL"
+  ],
+  [
+   "opcode QUERY",
+   "rcode NOERROR",
+   "flags QR RD RA",
+   ";QUESTION",
+   "esp.example.net. IN TXT",
+   ";ANSWER",
+   "esp.example.net. 300 IN TXT \"v=spf1 ip4:198.51.100.0/24 ~all include:old.example.org\"",
+   ";AUTHORITY",
+   ";ADDITIONAL"
+  ]
+ ]
+}

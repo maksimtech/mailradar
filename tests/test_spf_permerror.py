@@ -90,6 +90,49 @@ class TestSyntaxErrors:
         assert result.issues == []
 
 
+class TestTermsAfterAll:
+    """RFC 7208 §5.1: "Mechanisms after "all" will never be tested. Mechanisms
+    listed after "all" MUST be ignored." MailRadar went on past `all`: it counted
+    the lookups after it and followed the includes, so an include of a name with
+    no SPF record, written after `-all`, made the record a permerror that
+    receivers never see. The recording holds no answer for any name written
+    after `all`: asking for one fails the test."""
+
+    def test_an_include_after_all_is_not_followed(self, dns_replay):
+        server = dns_replay("spf_after_all")
+        result = check_spf("include-after-all.example.com")
+        assert result.permerror is False
+        assert result.all_mechanism == "-all"
+        assert result.score == 20
+        assert result.issues == []
+        assert server.queries == ["include-after-all.example.com. TXT"]
+
+    def test_lookups_after_all_are_not_counted(self, dns_replay):
+        """Eleven `a` after `-all` would be one past the limit of §4.6.4."""
+        dns_replay("spf_after_all")
+        result = check_spf("lookups-after-all.example.com")
+        assert result.permerror is False
+        assert result.lookups == 0
+        assert result.score == 20
+
+    def test_an_include_after_all_in_an_included_record_is_not_followed(self, dns_replay):
+        """The realistic case: an ESP keeps an old include after its own ~all,
+        and the customer who includes the ESP was reported as having no SPF."""
+        server = dns_replay("spf_after_all")
+        result = check_spf("customer.example.com")
+        assert result.permerror is False
+        assert result.all_mechanism == "-all"
+        assert result.lookups == 1
+        assert "old.example.org. TXT" not in server.queries
+
+    def test_a_syntax_error_after_all_is_still_a_permerror(self, dns_replay):
+        """§4.6: the whole record is checked before it is evaluated."""
+        dns_replay("spf_after_all")
+        result = check_spf("syntax-after-all.example.com")
+        assert result.permerror is True
+        assert any("foo:bar" in issue for issue in result.issues)
+
+
 class TestInvalidRanges:
     """RFC 7208 §5.6: `ip4-cidr-length = "/" ("0" / %x31-39 0*1DIGIT)`, and the
     same for ip6 with up to three digits. Python's ip_network also takes a

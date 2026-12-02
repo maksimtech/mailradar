@@ -943,8 +943,10 @@ def _spf_visit(walk: _SPFWalk, terms: list[tuple[str, str, str]], top_term: str,
     for qualifier, name, rest in terms:
         passes = qualifier in ("", "+")
         if name == "all":
-            authorising = False
-            continue
+            # Evaluation ends here: what follows is never tested, so it is
+            # neither counted nor followed, and redirect= is ignored when the
+            # record has `all` (§5.1, §6.1). Its syntax was already checked.
+            return
         if name in ("ip4", "ip6"):
             found = _spf_network(name, rest)
             if found and authorising:
