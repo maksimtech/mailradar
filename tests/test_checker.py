@@ -1038,6 +1038,68 @@ class TestHTTPFailures:
         assert result.score == 0
         assert not any("timeout or error" in issue for issue in result.issues)
 
+    def test_a_policy_host_whose_certificate_does_not_verify_is_a_finding(
+            self, dns_replay, http_replay, untrusted_ca):
+        """The server answered, with a certificate no sender accepts. RFC 8461 §3.3: the
+        policy host MUST present one valid for mta-sts.<domain>, chaining to a trusted root
+        and not expired. That is what the domain serves, not a network that did not answer."""
+        dns_replay("mta_sts_invalid")
+        http_replay("mta_sts_invalid", authority=untrusted_ca)
+        result = check_mta_sts("valid.example.com")
+        assert result.error == ""
+        assert (result.present, result.score) == (True, 0)
+        assert result.mode != "enforce"
+        [finding] = [issue for issue in result.issues if "certificate" in issue]
+        assert mentions(finding, "mta-sts.valid.example.com")
+        assert "unable to get local issuer certificate" in finding, "OpenSSL's reason is given"
+        assert "RFC 8461 §3.3" in finding
+
+    def test_a_bimi_logo_whose_certificate_does_not_verify_is_a_finding(
+            self, dns_replay, http_replay, untrusted_ca):
+        dns_replay("bimi_example_com")
+        http_replay("bimi_logo", authority=untrusted_ca)
+        result = check_bimi("example.com")
+        assert result.error == ""
+        assert result.svg_valid is False
+        [finding] = [issue for issue in result.issues if "certificate" in issue]
+        assert mentions(finding, "amplify.valimail.com")
+        assert "unable to get local issuer certificate" in finding
+
+    def test_a_bimi_logo_host_dns_does_not_know_is_a_finding(self, monkeypatch):
+        """As for the MTA-STS policy host: the connection fails and DNS has no address for
+        the logo's host, so no server could have answered."""
+        from mailradar import checker
+
+        _no_proxy_answers(monkeypatch)
+        record = "v=BIMI1; l=https://logo.no-host.example.com/logo.svg"
+        monkeypatch.setattr(checker, "_query_txt",
+                            lambda name: [record] if name == "default._bimi.example.com" else [])
+        monkeypatch.setattr(checker, "_has_address", lambda host: False)
+        result = check_bimi("example.com")
+        assert result.error == ""
+        assert any(mentions(issue, "logo.no-host.example.com") and "does not exist in DNS" in issue
+                   for issue in result.issues)
+
+    def test_only_a_certificate_failure_under_the_error_is_a_rejected_certificate(self):
+        """Read down the whole chain, `from` and implicit, and stop on one that loops."""
+        import ssl
+
+        import httpx
+
+        from mailradar.checker import _certificate_rejected
+
+        by_hand = ssl.SSLCertVerificationError(1, "certificate verify failed")
+        middle = OSError("handshake")
+        middle.__context__ = by_hand
+        outer = httpx.ConnectError("failed")
+        outer.__cause__ = middle
+        assert _certificate_rejected(outer) == "certificate verify failed"
+
+        loop = httpx.ConnectError("refused")
+        other = OSError("connection refused")
+        loop.__cause__, other.__cause__ = other, loop
+        assert _certificate_rejected(loop) is None
+
 
 # ─── TLS-RPT ────────────────────────────────────────────────────────────────
 

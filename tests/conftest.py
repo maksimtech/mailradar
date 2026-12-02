@@ -49,6 +49,14 @@ def trusted_ca(tmp_path_factory):
     return CertificateAuthority(tmp_path_factory.mktemp("trusted-ca"), "mailradar-test-ca")
 
 
+@pytest.fixture(scope="session")
+def untrusted_ca(tmp_path_factory):
+    """A CA nothing trusts: a server whose certificate it signed presents one that does not verify."""
+    from tests.replay import CertificateAuthority
+
+    return CertificateAuthority(tmp_path_factory.mktemp("untrusted-ca"), "mailradar-untrusted-ca")
+
+
 @pytest.fixture
 def dns_replay():
     """dns_replay("fixture", ..., silent=["name TYPE", ...]) — dnspython asks a
@@ -79,14 +87,15 @@ def dns_replay():
 
 @pytest.fixture
 def http_replay(monkeypatch, trusted_ca):
-    """http_replay("fixture", ...) — httpx goes through an HTTPReplayProxy serving
-    those recordings, and trusts its certificates, until the test ends."""
+    """http_replay("fixture", ..., authority=None) — httpx goes through an HTTPReplayProxy
+    serving those recordings, and trusts its certificates, until the test ends. With
+    `authority`, another CA signs them, and httpx still trusts only trusted_ca."""
     from tests.replay import HTTPReplayProxy, load_http_fixture
 
     proxies = []
 
-    def start(*fixtures: str):
-        proxy = HTTPReplayProxy([e for f in fixtures for e in load_http_fixture(f)], trusted_ca)
+    def start(*fixtures: str, authority=None):
+        proxy = HTTPReplayProxy([e for f in fixtures for e in load_http_fixture(f)], authority or trusted_ca)
         proxies.append(proxy)
         for variable in ("HTTPS_PROXY", "HTTP_PROXY", "https_proxy", "http_proxy"):
             monkeypatch.setenv(variable, proxy.url)
