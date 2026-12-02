@@ -1,0 +1,184 @@
+{
+ "_derived": {
+  "from": "dns/spf_after_all.json, itself from dns/example_com.json, example.com. TXT (recorded 2026-10-07): SPF record \"v=spf1 -all\"",
+  "changed": "records that include, through pass includes only, a record which passes every sender: +all, a bare all, ip4:0.0.0.0/0 with ip6:::/0, one include deeper, and behind a redirect=; with, for contrast, an include of a closed record, a redirect= straight to an open one (the redirect's own verdict), and an open include written after the included record's -all, which is never tested (RFC 7208 §5.1), and an open include under ~all; documentation addresses (RFC 5737) and example names (RFC 2606)"
+ },
+ "responses": [
+  [
+   "opcode QUERY",
+   "rcode NOERROR",
+   "flags QR RD RA",
+   ";QUESTION",
+   "open-plus.example.com. IN TXT",
+   ";ANSWER",
+   "open-plus.example.com. 300 IN TXT \"v=spf1 include:open.example.net -all\"",
+   ";AUTHORITY",
+   ";ADDITIONAL"
+  ],
+  [
+   "opcode QUERY",
+   "rcode NOERROR",
+   "flags QR RD RA",
+   ";QUESTION",
+   "open.example.net. IN TXT",
+   ";ANSWER",
+   "open.example.net. 300 IN TXT \"v=spf1 +all\"",
+   ";AUTHORITY",
+   ";ADDITIONAL"
+  ],
+  [
+   "opcode QUERY",
+   "rcode NOERROR",
+   "flags QR RD RA",
+   ";QUESTION",
+   "open-bare.example.com. IN TXT",
+   ";ANSWER",
+   "open-bare.example.com. 300 IN TXT \"v=spf1 include:bare.example.net -all\"",
+   ";AUTHORITY",
+   ";ADDITIONAL"
+  ],
+  [
+   "opcode QUERY",
+   "rcode NOERROR",
+   "flags QR RD RA",
+   ";QUESTION",
+   "bare.example.net. IN TXT",
+   ";ANSWER",
+   "bare.example.net. 300 IN TXT \"v=spf1 all\"",
+   ";AUTHORITY",
+   ";ADDITIONAL"
+  ],
+  [
+   "opcode QUERY",
+   "rcode NOERROR",
+   "flags QR RD RA",
+   ";QUESTION",
+   "open-ranges.example.com. IN TXT",
+   ";ANSWER",
+   "open-ranges.example.com. 300 IN TXT \"v=spf1 include:ranges.example.net -all\"",
+   ";AUTHORITY",
+   ";ADDITIONAL"
+  ],
+  [
+   "opcode QUERY",
+   "rcode NOERROR",
+   "flags QR RD RA",
+   ";QUESTION",
+   "ranges.example.net. IN TXT",
+   ";ANSWER",
+   "ranges.example.net. 300 IN TXT \"v=spf1 ip4:0.0.0.0/0 ip6:::/0 -all\"",
+   ";AUTHORITY",
+   ";ADDITIONAL"
+  ],
+  [
+   "opcode QUERY",
+   "rcode NOERROR",
+   "flags QR RD RA",
+   ";QUESTION",
+   "open-nested.example.com. IN TXT",
+   ";ANSWER",
+   "open-nested.example.com. 300 IN TXT \"v=spf1 include:mid.example.net -all\"",
+   ";AUTHORITY",
+   ";ADDITIONAL"
+  ],
+  [
+   "opcode QUERY",
+   "rcode NOERROR",
+   "flags QR RD RA",
+   ";QUESTION",
+   "mid.example.net. IN TXT",
+   ";ANSWER",
+   "mid.example.net. 300 IN TXT \"v=spf1 ip4:192.0.2.0/24 include:open.example.net -all\"",
+   ";AUTHORITY",
+   ";ADDITIONAL"
+  ],
+  [
+   "opcode QUERY",
+   "rcode NOERROR",
+   "flags QR RD RA",
+   ";QUESTION",
+   "open-behind-redirect.example.com. IN TXT",
+   ";ANSWER",
+   "open-behind-redirect.example.com. 300 IN TXT \"v=spf1 redirect=hop.example.net\"",
+   ";AUTHORITY",
+   ";ADDITIONAL"
+  ],
+  [
+   "opcode QUERY",
+   "rcode NOERROR",
+   "flags QR RD RA",
+   ";QUESTION",
+   "hop.example.net. IN TXT",
+   ";ANSWER",
+   "hop.example.net. 300 IN TXT \"v=spf1 include:open.example.net -all\"",
+   ";AUTHORITY",
+   ";ADDITIONAL"
+  ],
+  [
+   "opcode QUERY",
+   "rcode NOERROR",
+   "flags QR RD RA",
+   ";QUESTION",
+   "redirect-to-open.example.com. IN TXT",
+   ";ANSWER",
+   "redirect-to-open.example.com. 300 IN TXT \"v=spf1 redirect=open.example.net\"",
+   ";AUTHORITY",
+   ";ADDITIONAL"
+  ],
+  [
+   "opcode QUERY",
+   "rcode NOERROR",
+   "flags QR RD RA",
+   ";QUESTION",
+   "closed.example.com. IN TXT",
+   ";ANSWER",
+   "closed.example.com. 300 IN TXT \"v=spf1 include:esp.example.net -all\"",
+   ";AUTHORITY",
+   ";ADDITIONAL"
+  ],
+  [
+   "opcode QUERY",
+   "rcode NOERROR",
+   "flags QR RD RA",
+   ";QUESTION",
+   "esp.example.net. IN TXT",
+   ";ANSWER",
+   "esp.example.net. 300 IN TXT \"v=spf1 ip4:192.0.2.0/24 -all\"",
+   ";AUTHORITY",
+   ";ADDITIONAL"
+  ],
+  [
+   "opcode QUERY",
+   "rcode NOERROR",
+   "flags QR RD RA",
+   ";QUESTION",
+   "open-after-fail.example.com. IN TXT",
+   ";ANSWER",
+   "open-after-fail.example.com. 300 IN TXT \"v=spf1 include:failing.example.net -all\"",
+   ";AUTHORITY",
+   ";ADDITIONAL"
+  ],
+  [
+   "opcode QUERY",
+   "rcode NOERROR",
+   "flags QR RD RA",
+   ";QUESTION",
+   "failing.example.net. IN TXT",
+   ";ANSWER",
+   "failing.example.net. 300 IN TXT \"v=spf1 -all include:open.example.net\"",
+   ";AUTHORITY",
+   ";ADDITIONAL"
+  ],
+  [
+   "opcode QUERY",
+   "rcode NOERROR",
+   "flags QR RD RA",
+   ";QUESTION",
+   "open-softfail.example.com. IN TXT",
+   ";ANSWER",
+   "open-softfail.example.com. 300 IN TXT \"v=spf1 include:open.example.net ~all\"",
+   ";AUTHORITY",
+   ";ADDITIONAL"
+  ]
+ ]
+}
