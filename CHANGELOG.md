@@ -169,6 +169,13 @@ and `tests/test_version_contract.py` has been enforcing the real form all along.
 
 ### Fixed
 
+- **SPF stops at `all`: what follows is neither counted nor followed (#196).** RFC 7208 §5.1
+  says terms after `all` are never tested and MUST be ignored. MailRadar went on past it,
+  counting the lookups and following the includes written after `all`, in the domain's record
+  and in the records it includes. So an ESP that keeps an old `include:` after its own `~all`,
+  pointing at a name with no SPF record, made each customer's domain a permerror ("receivers
+  apply no SPF", 0 points), although receivers evaluate it as `-all`. A syntax error after `all`
+  is still a permerror: §4.6 checks the whole record before evaluating it.
 - **A DKIM key with `h=sha1` no longer scores as a working key (#190).** `h=` lists the hash
   algorithms a key may be used with (RFC 6376 §3.6.1), and RFC 8301 §3.1 forbids verifiers to
   accept rsa-sha1: with `h=sha1` no signature made with the key counts. It scored 15 points, as a
