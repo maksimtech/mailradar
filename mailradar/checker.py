@@ -6,6 +6,7 @@ import contextlib
 import functools
 import ipaddress
 import re
+import ssl
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -1699,6 +1700,25 @@ def _unanswered(url: str, error: httpx.TransportError) -> HTTPFetchError | None:
     return HTTPFetchError(f"GET {url} got no answer from {host}: {type(error).__name__}")
 
 
+def _certificate_rejected(error: BaseException) -> str | None:
+    """Why the server's certificate did not verify, if that is how `error` came about.
+
+    httpx raises the same ConnectError for a network that did not answer and for
+    a server that answered with a certificate nobody accepts; only the cause
+    under it, an ssl.SSLCertVerificationError, tells them apart. The second is
+    the domain's doing.
+    """
+    seen: set[int] = set()
+    current: BaseException | None = error
+    while current is not None and id(current) not in seen:
+        if isinstance(current, ssl.SSLCertVerificationError):
+            # Set by the ssl module when it raises; absent on one made by hand
+            return getattr(current, "verify_message", None) or str(current)
+        seen.add(id(current))
+        current = current.__cause__ or current.__context__
+    return None
+
+
 @_unless_dns_fails("BIMI", BIMIResult)
 def check_bimi(domain: str) -> BIMIResult:
     result = BIMIResult()
@@ -1742,13 +1762,19 @@ def check_bimi(domain: str) -> BIMIResult:
                     # urllib took it apart, httpx does not: 0177.0.0.1, a host with a space
                     result.issues.append(f"BIMI logo URL is malformed ({result.svg_url!r}) — not fetched")
                 except httpx.TransportError as e:
-                    unanswered = _unanswered(result.svg_url, e)
-                    if unanswered:
+                    host = urlsplit(result.svg_url).hostname
+                    rejected = _certificate_rejected(e)
+                    if rejected:
+                        result.issues.append(
+                            f"BIMI logo host {host} presents a certificate that does not verify ({rejected}) — "
+                            "the logo cannot be fetched"
+                        )
+                    elif unanswered := _unanswered(result.svg_url, e):
                         raise unanswered from e
-                    result.issues.append(
-                        f"BIMI logo host {urlsplit(result.svg_url).hostname} does not exist in DNS — "
-                        "the logo cannot be fetched"
-                    )
+                    else:
+                        result.issues.append(
+                            f"BIMI logo host {host} does not exist in DNS — the logo cannot be fetched"
+                        )
                 except httpx.HTTPError as e:
                     # An answer that could not be read (a body that does not decode)
                     result.issues.append(f"BIMI SVG not accessible: {type(e).__name__}")
@@ -1854,6 +1880,14 @@ def check_mta_sts(domain: str) -> MTASTSResult:
     try:
         resp = httpx.get(url, timeout=5)
     except httpx.TransportError as e:
+        rejected = _certificate_rejected(e)
+        if rejected:
+            # The host answered: senders reject its certificate and fetch no policy
+            result.issues.append(
+                f"MTA-STS policy host mta-sts.{domain} presents a certificate that does not verify "
+                f"({rejected}) — senders cannot fetch the policy (RFC 8461 §3.3)"
+            )
+            return result
         unanswered = _unanswered(url, e)
         if unanswered:
             raise unanswered from e

@@ -169,6 +169,14 @@ and `tests/test_version_contract.py` has been enforcing the real form all along.
 
 ### Fixed
 
+- **A certificate that does not verify on the MTA-STS policy host or the BIMI logo host is a finding,
+  not "no answer" (#205).** httpx raises the same `ConnectError` for a network that did not answer
+  and for a server that answered with a certificate nobody accepts, and both left the check not
+  verified, so the whole analysis had no score. RFC 8461 §3.3 requires the policy host's
+  certificate to be valid for `mta-sts.<domain>`, chain to a trusted root and be unexpired, and a
+  sender fetches no policy otherwise. When the error comes from an `ssl.SSLCertVerificationError`,
+  the check now reports a finding that names the host and OpenSSL's reason. MTA-STS scores 0, as
+  for a policy file that cannot be fetched. A network that does not answer is still "not verified".
 - **SPF stops at `all`: what follows is neither counted nor followed (#196).** RFC 7208 §5.1
   says terms after `all` are never tested and MUST be ignored. MailRadar went on past it,
   counting the lookups and following the includes written after `all`, in the domain's record
