@@ -223,6 +223,12 @@ and `tests/test_version_contract.py` has been enforcing the real form all along.
     -all" stays in the issues and in the letter.
   - The heading names only what is weak: "SPF weak", "DKIM weak", or "SPF/DKIM weak" when both
     are. A domain with a 2048-bit DKIM key was headed "SPF/DKIM weak" for its `~all`.
+- **A law page whose charset is no text encoding is a fetch error (#203).** httpx keeps any
+  charset `codecs.lookup` knows, and `base64`, `hex`, `rot13` and `zlib` are codecs but no text
+  encodings: decoding the body with one raised `LookupError`, which nothing caught. A 200 with
+  `Content-Type: text/html; charset=base64` skipped the EUR-Lex fallback and the cache, and no
+  provision was cited. It is now a `LawFetchError` that names the charset, and the fallback and the
+  cache apply as for any other fetch error.
 - **`batch` reads an inline comment as a comment, and analyses each domain once (#143).**
   - `gpdp.it # Garante` was looked up whole and reported "not found in DNS", so a real domain was
     skipped and DNS was blamed. What follows whitespace and `#` on a line is now a comment, as in

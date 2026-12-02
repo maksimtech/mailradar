@@ -649,7 +649,18 @@ def _read_capped(response: httpx.Response, source: str, deadline: float) -> str:
             raise LawFetchError(too_large, source=source)
         _past(deadline, source)
     # As Response.text decodes: the charset declared, else the client's default
-    return body.decode(response.encoding or "utf-8", errors="replace")
+    encoding = response.encoding or "utf-8"
+    try:
+        return body.decode(encoding, errors="replace")
+    except LookupError as e:
+        # httpx keeps any charset codecs.lookup() knows, and base64, hex, rot13
+        # and zlib are codecs but no text encodings: decode() refuses them with
+        # a LookupError, which no except clause above it caught, so neither the
+        # fallback nor the cache was tried (#203). Decoding as UTF-8 instead
+        # would hash a text the server never vouched for.
+        raise LawFetchError(
+            f"{source} declared charset={encoding}, which is not a text encoding", source=source
+        ) from e
 
 
 def _download(client: httpx.Client, url: str, headers: dict[str, str], source: str) -> str:
