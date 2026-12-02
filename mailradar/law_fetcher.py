@@ -106,6 +106,17 @@ class LawFetchError(Exception):
         self.reached = reached
 
 
+# The version of the text normalisation, kept with each cached provision. A
+# change to what the hash is computed on moves the hash of a text the law did
+# not change, and the cache must tell the two apart.
+#   1: until 2026-12. Normattiva's footnote references ((57)) and omissis
+#      ((...)) were left in as " 57" and "...", and every (( and )) removed,
+#      the law's own nested ")))" included.
+#   2 (#201): markers dropped, and only the brackets Normattiva puts around amended
+#      text removed.
+NORMALISATION = 2
+
+
 def text_sha256(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
@@ -122,6 +133,7 @@ class Provision:
     sha256: str
     fetched_at: str    # when this wording was downloaded, ISO 8601 UTC
     celex: str
+    normalisation: int = NORMALISATION   # how the text was normalised before hashing
 
     @classmethod
     def from_text(cls, article: str, text: str, fetched_at: str, celex: str) -> Provision:
@@ -135,7 +147,11 @@ class Provision:
         values = {key: data[key] for key in ("article", "text", "sha256", "fetched_at", "celex")}
         if not all(isinstance(value, str) for value in values.values()):
             raise TypeError("provision fields must be strings")
-        return cls(**values)
+        # Written before the version was kept: the first normalisation
+        normalisation = data.get("normalisation", 1)
+        if type(normalisation) is not int:
+            raise TypeError("normalisation must be a whole number")
+        return cls(**values, normalisation=normalisation)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -241,6 +257,49 @@ def _raw_text(node: _Element | str) -> str:
         return node
     inner = "".join(_raw_text(child) for child in node.children)
     return f" {inner} " if node.tag in _BLOCK else inner
+
+
+# Normattiva's markers, which are not law text: ((57)) refers to the footnote
+# "AGGIORNAMENTO (57)" at the end of the article, ((...)) stands where words
+# were repealed.
+_NORMATTIVA_MARK = re.compile(r"\(\((?:\d+|\.\.\.)\)\)")
+
+
+def _strip_insertions(root: _Element) -> None:
+    """Normattiva's insertions (`<div class="ins-akn">`) reduced to what they add to the law.
+
+    Amended text is shown as `((…))`, the brackets at the start of the
+    element's first text and at the end of its last: inside one paragraph, or
+    alone in the first and last paragraphs of an amended article. Those two
+    go, and a `))` in between, closing a nested reference, is the law's. An
+    element that holds only a marker adds nothing and is emptied.
+    """
+    for element in _elements(root):
+        if "ins-akn" not in element.classes:
+            continue
+        if _NORMATTIVA_MARK.fullmatch(re.sub(r"\s+", "", _raw_text(element))):
+            element.children.clear()
+            continue
+        slots = [(parent, i) for parent, i in _text_slots(element) if str(parent.children[i]).strip()]
+        if not slots:
+            continue
+        parent, i = slots[0]
+        first = str(parent.children[i]).lstrip()
+        if first.startswith("(("):
+            parent.children[i] = first[2:]
+        parent, i = slots[-1]
+        last = str(parent.children[i]).rstrip()
+        if last.endswith("))"):
+            parent.children[i] = last[:-2]
+
+
+def _text_slots(node: _Element) -> Iterator[tuple[_Element, int]]:
+    """Where each text inside `node` sits, as (parent, index), in document order."""
+    for i, child in enumerate(node.children):
+        if isinstance(child, str):
+            yield node, i
+        else:
+            yield from _text_slots(child)
 
 
 def _text(node: _Element | str) -> str:
@@ -359,9 +418,28 @@ def _parse_eli_article(article: _Element, number: str) -> dict[str, str]:
     return {**points, number: "\n".join(lines)}
 
 
+_UPDATE_PAIR = re.compile(r"\(\((.*?)\)\)", re.DOTALL)
+# The halves of a pair split across elements: an inserted paragraph opens
+# with (( in its number, "((2-bis.", and closes with )) after its last
+# sentence, in the text. No provision opens with ((, and none closes a
+# sentence with ))
+_OPENING_HALF = re.compile(r"^\s*\(\(")
+_CLOSING_HALF = re.compile(r"(?<=[.;:])\s*\)\)\s*$")
+
+
 def _without_update_marks(text: str) -> str:
-    """Normattiva wraps amended text in (( and )): not part of the law."""
-    return normalize_text(text.replace("((", " ").replace("))", " "))
+    """Normattiva's (( and )) that no insertion element carried: not part of the law.
+
+    As a pair, opened and then closed, and a marker inside one goes whole;
+    or as half of a pair, at the very start, or at the very end after a
+    sentence. A `))` anywhere else closes a nested reference, "lettera b))",
+    and replacing every one of them took the law's brackets too.
+    """
+    def unwrap(pair: re.Match) -> str:
+        return " " if _NORMATTIVA_MARK.fullmatch(pair.group()) else f" {pair.group(1)} "
+
+    text = _UPDATE_PAIR.sub(unwrap, text)
+    return normalize_text(_CLOSING_HALF.sub("", _OPENING_HALF.sub(" ", text)))
 
 
 def _parse_normattiva_article(root: _Element, number: str) -> dict[str, str]:
@@ -468,6 +546,7 @@ def parse_articles(html: str, articles: tuple[str, ...], source: str | None = No
     builder = _TreeBuilder()
     builder.feed(html)
     builder.close()
+    _strip_insertions(builder.root)
     by_id = {e.attrs["id"]: e for e in _elements(builder.root) if e.tag == "div" and "id" in e.attrs}
 
     texts: dict[str, str] = {}
