@@ -944,6 +944,34 @@ class _SPFRange:
 
 
 @dataclass
+class _SPFOpen:
+    """An included record that passes every sender, or every sender of one
+    address family (#198)."""
+    # The domain's own term that leads to it, and the names in between, the
+    # record itself last
+    term: str
+    through: tuple[str, ...]
+    # What makes it pass everyone: "ends in +all", "has ip4:0.0.0.0/0"
+    what: str
+    # "" for every address, "IPv4" or "IPv6" for one family
+    family: str = ""
+
+    @property
+    def found(self) -> str:
+        """The record and what it holds, with the path to it: "open.example.net
+        ends in +all, through mid.example.net"."""
+        named = self.term.partition(":")[2] or self.term.partition("=")[2]
+        record = self.through[-1] if self.through else named
+        hops = (named, *self.through[:-1]) if self.through else ()
+        return f"{record} {self.what}" + "".join(f", through {hop}" for hop in hops)
+
+    @property
+    def issue(self) -> str:
+        every = f"every {self.family} address" if self.family else "every address"
+        return f"SPF {self.term} passes {every}: {self.found} — any server can send as this domain!"
+
+
+@dataclass
 class _SPFWalk:
     """What following the domain's include: and redirect= finds, in one pass
     that asks for each record once."""
@@ -956,7 +984,7 @@ class _SPFWalk:
     errors: list[str] = field(default_factory=list)
     # Included records, reached through pass includes only, that pass every
     # sender: the include then matches for everyone, as +all does (#198)
-    open: list[str] = field(default_factory=list)
+    open: list[_SPFOpen] = field(default_factory=list)
     records: dict[str, str | None] = field(default_factory=dict)
 
     @property
@@ -1013,7 +1041,7 @@ def _spf_visit(walk: _SPFWalk, terms: list[tuple[str, str, str]], top_term: str,
         passes = qualifier in ("", "+")
         if name == "all":
             if included and authorising and passes:
-                walk.open.append(_spf_open_include(top_term, through, f"ends in {qualifier}all"))
+                walk.open.append(_SPFOpen(top_term, through, f"ends in {qualifier}all"))
             # Evaluation ends here: what follows is never tested, so it is
             # neither counted nor followed, and redirect= is ignored when the
             # record has `all` (§5.1, §6.1). Its syntax was already checked.
@@ -1027,9 +1055,7 @@ def _spf_visit(walk: _SPFWalk, terms: list[tuple[str, str, str]], top_term: str,
                     walk.ranges.append(_SPFRange(top_term, through, found[1], tuple(denied_here)))
                     if included and found[1].prefixlen == 0:
                         family = "IPv4" if name == "ip4" else "IPv6"
-                        walk.open.append(_spf_open_include(
-                            top_term, through, f"has {qualifier}{name}:{found[0]}", family
-                        ))
+                        walk.open.append(_SPFOpen(top_term, through, f"has {qualifier}{name}:{found[0]}", family))
             continue
         if name not in _SPF_LOOKUP_TERMS or name == "redirect":
             continue
@@ -1052,18 +1078,79 @@ def _spf_visit(walk: _SPFWalk, terms: list[tuple[str, str, str]], top_term: str,
                     included=included)
 
 
-def _spf_open_include(top_term: str, through: tuple[str, ...], what: str, family: str = "") -> str:
-    """The issue for an included record that passes every sender (#198).
+_SPF_STRENGTH = {"-": 3, "~": 2, "?": 1, "+": 0}
 
-    `through` ends with the record itself; the record `top_term` names comes
-    first on the path when the open one is further down.
+
+def _spf_qualified_include(chain: list[tuple[list[tuple[str, str, str]], str]],
+                           walk: _SPFWalk) -> tuple[str, str, str, tuple[_SPFOpen, ...]] | None:
     """
-    named = top_term.partition(":")[2] or top_term.partition("=")[2]
-    record = through[-1] if through else named
-    hops = (named, *through[:-1]) if through else ()
-    path = "".join(f", through {hop}" for hop in hops)
-    every = f"every {family} address" if family else "every address"
-    return f"SPF {top_term} passes {every}: {record} {what}{path} — any server can send as this domain!"
+    The first `~include:`, `?include:` or `-include:` that every sender
+    reaches, whose record passes every sender of at least one address family
+    (#199): it then matches for them with its own qualifier (RFC 7208 §5.2),
+    and the domain's `all` is never reached. Returned as (qualifier, term,
+    the redirect= it sits behind or "", what the record holds).
+
+    `chain` is the domain's record and, while it has no `all`, the targets
+    of its redirect= in order, each with its " via redirect=x" or "".
+    Evaluation order decides, as in _spf_visit: nothing after `all` is
+    tested, and a lookup term with another result before it may match first,
+    so nothing is concluded past one (when in doubt, nothing). A pass include
+    of an open record before it is matched first by everyone (#198).
+
+    The records were fetched by the walk: following the include again here
+    asks DNS nothing.
+    """
+    for terms, via in chain:
+        for qualifier, name, rest in terms:
+            if name == "all":
+                return None
+            if name not in _SPF_LOOKUP_TERMS or name == "redirect":
+                continue
+            passes = qualifier in ("", "+")
+            if name == "include" and not _spf_macro(rest[1:]):
+                if passes and any(found.term == f"include:{rest[1:]}" for found in walk.open):
+                    return None
+                if not passes:
+                    probe = _SPFWalk(records=walk.records)
+                    _spf_follow(probe, f"include:{rest[1:]}", rest[1:], "", (), (), True, included=True)
+                    if probe.open:
+                        return qualifier, f"{qualifier}include:{rest[1:]}", via, tuple(probe.open)
+            if not passes:
+                return None
+    return None
+
+
+def _apply_spf_qualified_include(result: SPFResult, qualified: tuple[str, str, str, tuple[_SPFOpen, ...]]) -> str:
+    """The domain's result where a qualified include matches everyone (#199):
+    `result.all_mechanism` becomes the include's qualifier, or, when its
+    record is open for one family only, the weaker of it and the domain's
+    own `all`, which the other family still reaches. Returns the `via` the
+    verdict names."""
+    qualifier, term, behind, found = qualified
+    families = {open_record.family for open_record in found}
+    everyone = "" in families or {"IPv4", "IPv6"} <= families
+    own = result.all_mechanism
+    if everyone:
+        effective = qualifier
+        whom = "every sender"
+    elif not own:
+        # The other family reaches no `all`: the default neutral, or a
+        # redirect= MailRadar does not follow. That verdict is already the
+        # weaker, and scored as such
+        return ""
+    else:
+        effective = min(qualifier, own[0], key=_SPF_STRENGTH.__getitem__)
+        whom = f"every {next(iter(families))} sender"
+    where = f"{term} in {behind.removeprefix(' via ')}" if behind else term
+    holds = "(" + "; ".join(open_record.found for open_record in found) + ")"
+    result.all_mechanism = f"{effective}all"
+    if effective == "-" and everyone:
+        never = f"the record's {own}" if own else "the default result"
+        result.notes.append(
+            f"SPF {where} matches {whom} {holds}: every sender it reaches fails, as with -all, "
+            f"and {never} is never reached"
+        )
+    return f" via {where}, whose record matches {whom} {holds}"
 
 
 def _spf_follow(walk: _SPFWalk, term: str, target: str, top_term: str, through: tuple[str, ...],
@@ -1224,6 +1311,7 @@ def check_spf(domain: str) -> SPFResult:
     via = ""
     unexpanded = ""
     open_ranges: list[str] = []
+    chain = [(terms, "")]
     while not result.all_mechanism and (target := _spf_redirect(redirected)):
         if _spf_macro(target):
             unexpanded = f"redirect={target}"
@@ -1233,8 +1321,15 @@ def check_spf(domain: str) -> SPFResult:
         # The verdict is the target's: the record shown has no `all` of its own
         via = f" via redirect={target}"
         open_ranges += [f"{term}{via}" for term in _spf_open_ranges(redirected)]
+        chain.append((redirected, via))
 
-    _apply_spf_verdict(result, terms, via, unexpanded, tuple(open_ranges), tuple(walk.open))
+    # A qualified include every sender matches decides before `all` (#199)
+    qualified = _spf_qualified_include(chain, walk)
+    if qualified:
+        via = _apply_spf_qualified_include(result, qualified) or via
+
+    _apply_spf_verdict(result, terms, via, unexpanded, tuple(open_ranges),
+                       tuple(found.issue for found in walk.open))
     result.notes.extend(_spf_range_notes(terms, walk.ranges))
     if walk.unexpanded:
         result.notes.append(

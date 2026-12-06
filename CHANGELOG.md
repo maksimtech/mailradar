@@ -208,7 +208,21 @@ and `tests/test_version_contract.py` has been enforcing the real form all along.
   with no issue. Through pass includes only, at any depth and behind a redirect=, such a record
   now scores 0 with "any server can send as this domain!", naming the include and the path, and
   `~all` under DMARC `p=reject` (#141) is not excused for it. A qualified include
-  (`~include:`, `?include:`) of an open record is #199.
+  (`~include:`, `?include:`) of an open record is #199, in the next entry.
+- **A qualified include of a record that passes every server sets the domain's result (#199).**
+  `~include:`, `?include:` and `-include:` match when the record they pull in gives `pass`, and
+  return their own qualifier (RFC 7208 §5.2). Of a record that passes every sender, they match for
+  everyone, and the domain's `all` is never reached: `v=spf1 ~include:esp.example.org -all` with
+  `esp.example.org` at `v=spf1 +all` softfails every sender, and scored `-all`, 20 points.
+  The domain's result is now the include's qualifier, scored and reported as `~all`, `?all` or
+  `-all` with the include and what it pulls in named ("via ~include:esp.example.org, whose record
+  matches every sender (esp.example.org ends in +all)"). A `-include:` that takes over from `~all`
+  says so in a note. Of a record open to one address family only (`ip4:0.0.0.0/0`), the other
+  family still reaches the domain's `all`, and the weaker of the two counts. Only what every
+  sender reaches counts, as for #198: nothing after `all`, nothing past a lookup term with another
+  result, and nothing after a pass include of an open record, which every sender matches first.
+  Every case agrees with an RFC 7208 evaluator written independently for the bug hunt
+  (`tests/test_spf_qualified_include.py`).
 - **A DKIM key with `h=sha1` no longer scores as a working key (#190).** `h=` lists the hash
   algorithms a key may be used with (RFC 6376 §3.6.1), and RFC 8301 §3.1 forbids verifiers to
   accept rsa-sha1: with `h=sha1` no signature made with the key counts. It scored 15 points, as a
