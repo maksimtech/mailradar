@@ -96,6 +96,22 @@ def test_a_stronger_qualifier_on_one_family_does_not_raise_the_score(dns_replay)
     assert result.score == 10
 
 
+@pytest.mark.parametrize("domain, verdict", [
+    ("ipv4-no-all.example.com", "SPF has no all mechanism"),
+    ("ipv4-macro-redirect.example.com", "SPF hands its verdict to redirect=%{d}.spf.example.net"),
+])
+def test_one_open_family_leaves_a_verdict_without_all_as_it_was(dns_replay, domain, verdict):
+    """IPv6 senders reach no `all`: the default neutral, or a redirect= to a
+    macro MailRadar does not follow. That is already the weaker verdict, and
+    scored 0; reading the default as ?all would have raised it to 5."""
+    dns_replay("spf_qualified_include")
+    result = check_spf(domain)
+
+    assert result.all_mechanism == ""
+    assert result.score == 0
+    assert any(issue.startswith(verdict) for issue in result.issues), result.issues
+
+
 def test_a_qualified_include_behind_a_redirect_is_seen(dns_replay):
     dns_replay("spf_qualified_include")
     result = check_spf("behind-redirect.example.com")

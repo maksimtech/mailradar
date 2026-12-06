@@ -1120,8 +1120,7 @@ def _spf_qualified_include(chain: list[tuple[list[tuple[str, str, str]], str]],
     return None
 
 
-def _apply_spf_qualified_include(result: SPFResult, qualified: tuple[str, str, str, tuple[_SPFOpen, ...]],
-                                 unexpanded: str) -> str:
+def _apply_spf_qualified_include(result: SPFResult, qualified: tuple[str, str, str, tuple[_SPFOpen, ...]]) -> str:
     """The domain's result where a qualified include matches everyone (#199):
     `result.all_mechanism` becomes the include's qualifier, or, when its
     record is open for one family only, the weaker of it and the domain's
@@ -1134,12 +1133,13 @@ def _apply_spf_qualified_include(result: SPFResult, qualified: tuple[str, str, s
     if everyone:
         effective = qualifier
         whom = "every sender"
-    elif unexpanded:
-        # The other family is handed to a redirect= MailRadar does not follow
+    elif not own:
+        # The other family reaches no `all`: the default neutral, or a
+        # redirect= MailRadar does not follow. That verdict is already the
+        # weaker, and scored as such
         return ""
     else:
-        own_qualifier = own[0] if own else "?"
-        effective = min(qualifier, own_qualifier, key=_SPF_STRENGTH.__getitem__)
+        effective = min(qualifier, own[0], key=_SPF_STRENGTH.__getitem__)
         whom = f"every {next(iter(families))} sender"
     where = f"{term} in {behind.removeprefix(' via ')}" if behind else term
     holds = "(" + "; ".join(open_record.found for open_record in found) + ")"
@@ -1326,7 +1326,7 @@ def check_spf(domain: str) -> SPFResult:
     # A qualified include every sender matches decides before `all` (#199)
     qualified = _spf_qualified_include(chain, walk)
     if qualified:
-        via = _apply_spf_qualified_include(result, qualified, unexpanded) or via
+        via = _apply_spf_qualified_include(result, qualified) or via
 
     _apply_spf_verdict(result, terms, via, unexpanded, tuple(open_ranges),
                        tuple(found.issue for found in walk.open))

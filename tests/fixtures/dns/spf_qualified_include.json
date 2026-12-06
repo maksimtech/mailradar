@@ -97,6 +97,28 @@
    "rcode NOERROR",
    "flags QR RD RA",
    ";QUESTION",
+   "ipv4-no-all.example.com. IN TXT",
+   ";ANSWER",
+   "ipv4-no-all.example.com. 300 IN TXT \"v=spf1 ~include:ranges4.example.net\"",
+   ";AUTHORITY",
+   ";ADDITIONAL"
+  ],
+  [
+   "opcode QUERY",
+   "rcode NOERROR",
+   "flags QR RD RA",
+   ";QUESTION",
+   "ipv4-macro-redirect.example.com. IN TXT",
+   ";ANSWER",
+   "ipv4-macro-redirect.example.com. 300 IN TXT \"v=spf1 ~include:ranges4.example.net redirect=%{d}.spf.example.net\"",
+   ";AUTHORITY",
+   ";ADDITIONAL"
+  ],
+  [
+   "opcode QUERY",
+   "rcode NOERROR",
+   "flags QR RD RA",
+   ";QUESTION",
    "after-open.example.com. IN TXT",
    ";ANSWER",
    "after-open.example.com. 300 IN TXT \"v=spf1 include:open.example.net ~include:ranges.example.net -all\"",
