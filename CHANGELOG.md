@@ -12,6 +12,8 @@ and `tests/test_version_contract.py` has been enforcing the real form all along.
 
 ## [Unreleased]
 
+## [2026.49] - 2026-12-07
+
 ### Changed
 
 - **The Pythons mailradar promises follow Python's own release cycle, read as data, as in apkradar
@@ -1850,7 +1852,8 @@ and `tests/test_version_contract.py` has been enforcing the real form all along.
   a file with one domain per line.
 - Color-coded Rich terminal output.
 
-[Unreleased]: https://github.com/maksimtech/mailradar/compare/v2026.48...HEAD
+[Unreleased]: https://github.com/maksimtech/mailradar/compare/v2026.49...HEAD
+[2026.49]: https://github.com/maksimtech/mailradar/compare/v2026.48...v2026.49
 [2026.48]: https://github.com/maksimtech/mailradar/compare/v2026.47.1...v2026.48
 [2026.47.1]: https://github.com/maksimtech/mailradar/compare/v2026.47...v2026.47.1
 [2026.47]: https://github.com/maksimtech/mailradar/compare/v2026.46...v2026.47
