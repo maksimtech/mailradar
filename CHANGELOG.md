@@ -12,61 +12,27 @@ and `tests/test_version_contract.py` has been enforcing the real form all along.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The release image is built from scratch, so Debian's patches reach it.** `docker.yml` built
+  without a layer cache only for the weekly rebuild of `latest`; a tag and a dispatch reused the
+  cached `apt-get upgrade` layer. The image published for 2026.49 on 2026-12-07 therefore shipped
+  openssl 3.5.9-1~deb13u1, three days after Debian had published 3.5.10-1~deb13u1 in DSA-6682-1
+  (measured with `dpkg` in the image; a fresh `apt-get update` on the same base offers 3.5.10).
+  Every image this workflow publishes is now built with `no-cache: true`, no `cache-from` and a
+  fresh pull of the base image, and `tests/test_docker.py` fails if one is not. The PyPI package is
+  unchanged: it uses the system's OpenSSL, not the image's.
+
+### Security
+
+- **The OpenSSL entries record Debian's fix (DSA-6682-1).** OpenSSL released 3.5.10 on 2026-12-01,
+  and Debian shipped it to trixie-security on 2026-12-04 (3.5.10-1~deb13u1), fixing every OpenSSL
+  issue accepted here. The six entries still said the release was scheduled and that Debian had no
+  fixed package. They now state the fix, and that they hold only until this release's image,
+  built from scratch, replaces the one published for 2026.49, which Docker Scout reads; they fail
+  the build as unused then, and are deleted. Review by 2026-12-15, unchanged.
+
 ## [2026.49] - 2026-12-07
-
-### Changed
-
-- **The Pythons mailradar promises follow Python's own release cycle, read as data, as in apkradar
-  (maksimtech/apkradar#129).** The stable matrix, the `-dev` row, the classifiers and `requires-python` were typed
-  by hand and checked only against each other.
-  - **The data:** `tools/python_release_cycle.json` is a copy of Python's `release-cycle.json`,
-    read on 2026-11-26. `python tools/python_cycle.py --refresh` renews it.
-  - **The check against the real date** (`tests/test_python_cycle.py`): an event is due 14 days
-    after it happens, moved out of a Patch Tuesday week. After that, the matrix, the classifiers,
-    `requires-python` and the `-dev` row must follow it.
-  - **The next two events:** 3.11's end of life (due 2027-10-18) and 3.16 final (due 2027-10-20).
-  - **The image:** the Python it runs must still be supported.
-- **The CHANGELOG no longer reports a review that has not happened.** The Security entries gave
-  the date an accepted finding is looked at again in the past tense, as if the review were done;
-  it is the deadline, the same date as `review_by` in `SECURITY-EXCEPTIONS.toml`. 4 phrases
-  now read "Review by DATE", or "due for review by DATE". `tests/test_changelog_dates.py` holds it:
-  no review dated after today in `[Unreleased]` or after its release in a released section, and
-  every "review by" in `[Unreleased]` equal to the `review_by` of the CVE it names. Wrapped
-  phrases are found too, and `today` is a parameter (#157, maksimtech/apkradar#130).
-- **Renovate's weekly batch can arrive at any hour of Thursday, not only before 6am.**
-  On 2026-11-26 the window opened no pull request here: the Mend-hosted app runs a repository that
-  has not merged a Renovate pull request yet once a day, at an hour it picks, and that run fell
-  outside it. apkradar, which has, is run every four hours and got its batch at 00:27.
-  A whole day holds a daily run whatever its hour, and the batch still lands the day before the
-  Friday release. Written in cron (`* * * * 4`), which Renovate recommends over the words it used
-  to parse (`tests/test_renovate_config.py`).
-- **Renovate replaces Dependabot's version updates, as in apkradar.** `.github/dependabot.yml`
-  and the test that held it, `tests/test_dependabot_config.py`, are removed.
-  `.github/renovate.json` is apkradar's:
-  - one batch every Thursday before 6am, and releases taken only once they are 14 days old;
-  - a known vulnerability is updated at once, any day;
-  - minor, patch and digest updates merge on their own once the required checks pass, and a
-    major waits for a person;
-  - the Actions arrive as one pull request, kept pinned to a commit with its full version;
-  - the lower bounds in `pyproject.toml` are raised by hand, and the Python of the image and of
-    the matrix is not Renovate's to move.
-
-  The 14-day rule is also in uv (`[tool.uv] exclude-newer = "14 days"`), because Renovate's wait
-  does not reach the `uv lock --upgrade-package` it runs (apkradar#81). The lock written under it
-  changes no version: every locked release was already older. The required **Renovate gate** job
-  (`tools/renovate_gate.py`) fails a Renovate pull request whose own statuses
-  (`renovate/artifacts`, `renovate/stability-days`) are not green, since GitHub's auto-merge waits
-  only for required checks. Tests: `tests/test_renovate_config.py`, `tests/test_renovate_gate.py`,
-  `tests/test_dependency_age.py`. Alignment to apkradar, step 4 (#115).
-
-- **One lock: `requirements-ci.txt` is removed, with `tests/test_lock_agreement.py`.** No workflow
-  had installed from it since 2026-09-05, when the monolithic CI was split; the only thing keeping
-  it was the test that held it to `uv.lock`. Renovate reads a `requirements*.txt` as one more
-  manager and bumps it in pull requests of its own: its first dashboard (#169) queued typer twice,
-  once per file, plus certifi, annotated-doc and markdown-it-py in that file alone, and every one of
-  those pull requests would have failed the agreement test. `uv.lock` is now the only lock, as in
-  the other five Radar, and `tests/test_renovate_config.py` keeps it so. The file also leaves
-  mutmut's `also_copy`.
 
 ### Added
 
@@ -99,6 +65,57 @@ and `tests/test_version_contract.py` has been enforcing the real form all along.
 
 ### Changed
 
+- **The Pythons mailradar promises follow Python's own release cycle, read as data, as in apkradar
+  (maksimtech/apkradar#129).** The stable matrix, the `-dev` row, the classifiers and `requires-python` were typed
+  by hand and checked only against each other.
+  - **The data:** `tools/python_release_cycle.json` is a copy of Python's `release-cycle.json`,
+    read on 2026-11-26. `python tools/python_cycle.py --refresh` renews it.
+  - **The check against the real date** (`tests/test_python_cycle.py`): an event is due 14 days
+    after it happens, moved out of a Patch Tuesday week. After that, the matrix, the classifiers,
+    `requires-python` and the `-dev` row must follow it.
+  - **The next two events:** 3.11's end of life (due 2027-10-18) and 3.16 final (due 2027-10-20).
+  - **The image:** the Python it runs must still be supported.
+- **The CHANGELOG no longer reports a review that has not happened.** The Security entries gave
+  the date an accepted finding is looked at again in the past tense, as if the review were done;
+  it is the deadline, the same date as `review_by` in `SECURITY-EXCEPTIONS.toml`. 4 phrases
+  now read "Review by DATE", or "due for review by DATE". `tests/test_changelog_dates.py` holds it:
+  no review dated after today in `[Unreleased]` or after its release in a released section, and
+  every "review by" in `[Unreleased]` equal to the `review_by` of the CVE it names. Wrapped
+  phrases are found too, and `today` is a parameter (#157, maksimtech/apkradar#130).
+- **Renovate's weekly batch can arrive at any hour of Thursday, not only before 6am.**
+  On 2026-11-26 the window opened no pull request here: the Mend-hosted app runs a repository that
+  has not merged a Renovate pull request yet once a day, at an hour it picks, and that run fell
+  outside it. apkradar, which has, is run every four hours and got its batch at 00:27.
+  A whole day holds a daily run whatever its hour, and the batch still lands the day before the
+  Friday release. Written in cron (`* * * * 4`), which Renovate recommends over the words it used
+  to parse (`tests/test_renovate_config.py`).
+- **Renovate replaces Dependabot's version updates, as in apkradar.** `.github/dependabot.yml`
+  and the test that held it, `tests/test_dependabot_config.py`, are removed.
+  `.github/renovate.json` is apkradar's:
+  - one batch every Thursday, at any hour, and releases taken only once they are 14 days old;
+  - a known vulnerability is updated at once, any day;
+  - minor, patch and digest updates merge on their own once the required checks pass, and a
+    major waits for a person;
+  - the Actions arrive as one pull request, kept pinned to a commit with its full version;
+  - the lower bounds in `pyproject.toml` are raised by hand, and the Python of the image and of
+    the matrix is not Renovate's to move.
+
+  The 14-day rule is also in uv (`[tool.uv] exclude-newer = "14 days"`), because Renovate's wait
+  does not reach the `uv lock --upgrade-package` it runs (apkradar#81). The lock written under it
+  changes no version: every locked release was already older. The required **Renovate gate** job
+  (`tools/renovate_gate.py`) fails a Renovate pull request whose own statuses
+  (`renovate/artifacts`, `renovate/stability-days`) are not green, since GitHub's auto-merge waits
+  only for required checks. Tests: `tests/test_renovate_config.py`, `tests/test_renovate_gate.py`,
+  `tests/test_dependency_age.py`. Alignment to apkradar, step 4 (#115).
+
+- **One lock: `requirements-ci.txt` is removed, with `tests/test_lock_agreement.py`.** No workflow
+  had installed from it since 2026-09-05, when the monolithic CI was split; the only thing keeping
+  it was the test that held it to `uv.lock`. Renovate reads a `requirements*.txt` as one more
+  manager and bumps it in pull requests of its own: its first dashboard (#169) queued typer twice,
+  once per file, plus certifi, annotated-doc and markdown-it-py in that file alone, and every one of
+  those pull requests would have failed the agreement test. `uv.lock` is now the only lock, as in
+  the other five Radar, and `tests/test_renovate_config.py` keeps it so. The file also leaves
+  mutmut's `also_copy`.
 - **Every action's pin names a full release.** `tests/test_actions_pinned.py` already held every
   action to a full commit with a version comment, but its pattern accepted `# v7.1`, a line of
   releases rather than the one pinned. The comment must now be a full `vX.Y.Z`, as the Radars'
@@ -365,38 +382,40 @@ and `tests/test_version_contract.py` has been enforcing the real form all along.
 - **The three open OpenSSL entries now state OpenSSL's advisory of 2026-11-24.** The entries for
   CVE-2026-107494 (QUIC), CVE-2026-84786 (DANE) and CVE-2026-121482 (CRL distribution points) said
   there was no OpenSSL advisory yet. Since that morning `secadv/20261124.txt` rates all three Low and
-  names 3.5.10 as the fix, scheduled for 2026-12-01; until then no release contains it, and Debian
-  still has no fixed package, so the entries stay, with the facts of that day. The CVE-2026-107494
+  names 3.5.10 as the fix, released on 2026-12-01 and shipped by Debian in DSA-6682-1 on 2026-12-04;
+  the image of this release missed it, which 2026.49.1 corrects. The CVE-2026-107494
   entry's reachability is now measured in the image built from main (`ldd` on every ELF file): the
   system libssl is loaded only by Python's `_ssl`, apt and the `openssl` binary, nothing in the image
   speaks QUIC or HTTP/3, and dnspython reports no QUIC support (`dns.quic.have_quic` is False).
 - **CVE-2026-107494 (OpenSSL, QUIC) is accepted until Debian ships a fix.** Trivy reports it since
   2026-11-23 against openssl 3.5.9-1~deb13u1 in the image. The fix for CVE-2026-84784 (OpenSSL
   advisory of 2026-09-29, rated Low) was incomplete, and a malicious QUIC peer can still exhaust the
-  QUIC stack's memory with retransmitted NEW_CONNECTION_ID frames. There is no OpenSSL advisory yet
-  and no fixed Debian package. It is not reachable here: Python's ssl exposes no QUIC, mailradar's
+  QUIC stack's memory with retransmitted NEW_CONNECTION_ID frames. OpenSSL's advisory of 2026-11-24
+  rates it Low, and 3.5.10 fixes it. It is not reachable here: Python's ssl exposes no QUIC, mailradar's
   TLS runs over TCP, and dnspython would use QUIC only with aioquic, which is not installed. The entry
   has no `source`, since Docker Scout reads the same package. Review by 2026-12-15, with the other
   OpenSSL entries (maksimtech/apkradar#134).
 - **CVE-2026-121482 (OpenSSL, CRL distribution points) is accepted until Debian ships a fix.** Docker
   Scout reported it on 2026-11-21: a certificate with very many CRL distribution points, verified with
-  CRL checking enabled, costs CPU time quadratic in their number (openssl/openssl#33546; no advisory
-  yet, no fixed Debian package). It is not reachable here: the only TLS context mailradar builds is
+  CRL checking enabled, costs CPU time quadratic in their number (openssl/openssl#33546; rated Low by
+  OpenSSL's advisory of 2026-11-24, fixed in 3.5.10). It is not reachable here: the only TLS context
+  mailradar builds is
   `ssl.create_default_context()`, which enables no CRL checking, and nothing adds it. Review by
   2026-12-15 with the other OpenSSL entries (maksimtech/apkradar#124).
 
 - **CVE-2026-124709 (OpenSSL, QUIC) is accepted until Debian ships a fix.** Debian moved trixie to
   openssl 3.5.9-1~deb13u1, which a fresh build installs, and on 2026-11-21 Trivy reported the issue
   against it; Docker Scout never had here, so it had no entry and Security Posture failed. 3.5.9 does
-  not fix it (fixed upstream in 3.5.10; Debian has no fixed trixie package), and it is not reachable:
+  not fix it (3.5.10 does), and it is not reachable:
   Python's ssl exposes no QUIC and mailradar runs no server. The entry holds for any scanner. Review
   by 2026-12-15 with the other OpenSSL entries.
 
 - **Three OpenSSL issues are accepted until Debian ships a fix.** At the first scan of main since
   2026.48 (2026-11-20), Docker Scout reported CVE-2026-107496 (advisory of 2026-11-10),
-  CVE-2026-107493 (advisory of 2026-11-17) and CVE-2026-84786 (a DANE client crash, no OpenSSL advisory
-  yet, fix in openssl/openssl#33634) as high against the base image's openssl 3.5.7-1~deb13u3, and
-  Security Posture failed. Debian has no trixie package with any of the fixes. None is reachable here:
+  CVE-2026-107493 (advisory of 2026-11-17) and CVE-2026-84786 (a DANE client crash, fixed by
+  openssl/openssl#33634, rated Low by the advisory of 2026-11-24) as high against the base image's
+  openssl 3.5.7-1~deb13u3, and Security Posture failed. Debian then had no trixie package with any of
+  the fixes. None is reachable here:
   they need `CMS_encrypt()`, a stack passed to `PEM_X509_INFO_read_bio_ex()`, or a TLS client with
   DANE enabled, and Python's ssl does none of these; mailradar reads no TLSA record. The other four
   issues of those advisories, accepted in the other Radars, are not reported here and get no entry,
