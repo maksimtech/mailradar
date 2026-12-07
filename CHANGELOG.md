@@ -34,6 +34,12 @@ and `tests/test_version_contract.py` has been enforcing the real form all along.
   `v2026.49` image rebuilt from scratch; the gate then lists them as not reported any more, and
   they are deleted once that holds. Review by 2026-12-15, unchanged.
 
+- **The two glibc entries are deleted: the published image has Debian's fix.** CVE-2026-19499
+  (`strfmon()`) and CVE-2026-5435 (the resolver printing functions) were accepted on 2026-11-21
+  against glibc 2.41-12+deb13u4 in the image built for 2026.48, with review on 2026-12-08. The
+  `v2026.49` and `latest` images rebuilt from scratch on 2026-12-07 carry libc6 2.41-12+deb13u5 on
+  both architectures (measured with `dpkg`), and Docker Scout no longer reports either.
+
 ## [2026.49] - 2026-12-07
 
 ### Added
