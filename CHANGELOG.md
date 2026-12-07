@@ -12,8 +12,6 @@ and `tests/test_version_contract.py` has been enforcing the real form all along.
 
 ## [Unreleased]
 
-## [2026.49.1] - 2026-12-07
-
 ### Fixed
 
 - **The release image is built from scratch, so Debian's patches reach it.** `docker.yml` built
@@ -22,17 +20,19 @@ and `tests/test_version_contract.py` has been enforcing the real form all along.
   openssl 3.5.9-1~deb13u1, three days after Debian had published 3.5.10-1~deb13u1 in DSA-6682-1
   (measured with `dpkg` in the image; a fresh `apt-get update` on the same base offers 3.5.10).
   Every image this workflow publishes is now built with `no-cache: true`, no `cache-from` and a
-  fresh pull of the base image, and `tests/test_docker.py` fails if one is not. The PyPI package is
-  unchanged: it uses the system's OpenSSL, not the image's.
+  fresh pull of the base image, and `tests/test_docker.py` fails if one is not. The `v2026.49` and
+  `latest` images were rebuilt from scratch the same day by a dispatch of the workflow, and carry
+  openssl 3.5.10-1~deb13u1 (measured with `dpkg`). There is no 2026.49.1: nothing the package
+  ships changed, and the PyPI package uses the system's OpenSSL, not the image's.
 
 ### Security
 
 - **The OpenSSL entries record Debian's fix (DSA-6682-1).** OpenSSL released 3.5.10 on 2026-12-01,
   and Debian shipped it to trixie-security on 2026-12-04 (3.5.10-1~deb13u1), fixing every OpenSSL
   issue accepted here. The six entries still said the release was scheduled and that Debian had no
-  fixed package. They now state the fix, and that they hold only until this release's image,
-  built from scratch, replaces the one published for 2026.49, which Docker Scout reads; they fail
-  the build as unused then, and are deleted. Review by 2026-12-15, unchanged.
+  fixed package. They now state the fix, and that they hold only until the scanners have read the
+  `v2026.49` image rebuilt from scratch; the gate then lists them as not reported any more, and
+  they are deleted once that holds. Review by 2026-12-15, unchanged.
 
 ## [2026.49] - 2026-12-07
 
@@ -385,7 +385,7 @@ and `tests/test_version_contract.py` has been enforcing the real form all along.
   CVE-2026-107494 (QUIC), CVE-2026-84786 (DANE) and CVE-2026-121482 (CRL distribution points) said
   there was no OpenSSL advisory yet. Since that morning `secadv/20261124.txt` rates all three Low and
   names 3.5.10 as the fix, released on 2026-12-01 and shipped by Debian in DSA-6682-1 on 2026-12-04;
-  the image of this release missed it, which 2026.49.1 corrects. The CVE-2026-107494
+  the image of this release missed it, and was rebuilt from scratch the same day. The CVE-2026-107494
   entry's reachability is now measured in the image built from main (`ldd` on every ELF file): the
   system libssl is loaded only by Python's `_ssl`, apt and the `openssl` binary, nothing in the image
   speaks QUIC or HTTP/3, and dnspython reports no QUIC support (`dns.quic.have_quic` is False).
@@ -1873,8 +1873,7 @@ and `tests/test_version_contract.py` has been enforcing the real form all along.
   a file with one domain per line.
 - Color-coded Rich terminal output.
 
-[Unreleased]: https://github.com/maksimtech/mailradar/compare/v2026.49.1...HEAD
-[2026.49.1]: https://github.com/maksimtech/mailradar/compare/v2026.49...v2026.49.1
+[Unreleased]: https://github.com/maksimtech/mailradar/compare/v2026.49...HEAD
 [2026.49]: https://github.com/maksimtech/mailradar/compare/v2026.48...v2026.49
 [2026.48]: https://github.com/maksimtech/mailradar/compare/v2026.47.1...v2026.48
 [2026.47.1]: https://github.com/maksimtech/mailradar/compare/v2026.47...v2026.47.1
