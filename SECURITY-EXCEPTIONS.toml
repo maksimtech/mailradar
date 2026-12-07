@@ -486,10 +486,11 @@ why = """
 OpenSSL advisory of 2026-11-10, which rates it Low; Docker Scout reports it as \
 high. Fixed upstream in 3.5.10, released on 2026-12-01, and in Debian by DSA-6682-1 \
 (2026-12-04, 3.5.10-1~deb13u1 in trixie-security), which a fresh build installs. \
-The image published for 2026.49 does not have it: its build reused a cached \
-`apt-get upgrade` layer, and Docker Scout reads that image. 2026.49.1 builds its \
-image from scratch (`docker.yml`, no layer cache), and this entry then fails the \
-build as unused — delete it then..
+The image first published for 2026.49 did not have it: its build reused a \
+cached `apt-get upgrade` layer. It was rebuilt from scratch on 2026-12-07 \
+(`docker.yml` dispatched for v2026.49, no layer cache). Once the scanners \
+have read the new image, the gate lists this entry as not reported any more: \
+delete it when that holds.
 
 It is reached only by CMS_encrypt() to a recipient certificate an attacker \
 supplies; nothing in mailradar encrypts a CMS message. mailradar's own TLS is Python's ssl module over TCP (httpx, dnspython's DoH \
@@ -507,10 +508,11 @@ why = """
 OpenSSL advisory of 2026-11-17, which rates it Low; Docker Scout reports it as \
 high. Fixed upstream in 3.5.10, released on 2026-12-01, and in Debian by DSA-6682-1 \
 (2026-12-04, 3.5.10-1~deb13u1 in trixie-security), which a fresh build installs. \
-The image published for 2026.49 does not have it: its build reused a cached \
-`apt-get upgrade` layer, and Docker Scout reads that image. 2026.49.1 builds its \
-image from scratch (`docker.yml`, no layer cache), and this entry then fails the \
-build as unused — delete it then..
+The image first published for 2026.49 did not have it: its build reused a \
+cached `apt-get upgrade` layer. It was rebuilt from scratch on 2026-12-07 \
+(`docker.yml` dispatched for v2026.49, no layer cache). Once the scanners \
+have read the new image, the gate lists this entry as not reported any more: \
+delete it when that holds.
 
 It is reached only by an application that passes a stack of its own to \
 PEM_X509_INFO_read_bio_ex() and keeps using it after a failed read. OpenSSL \
@@ -533,10 +535,11 @@ certificate and TLSA records. OpenSSL's advisory of 2026-11-24 \
 fix is openssl/openssl#33634. Docker Scout reports it as high. \
 Fixed upstream in 3.5.10, released on 2026-12-01, and in Debian by DSA-6682-1 \
 (2026-12-04, 3.5.10-1~deb13u1 in trixie-security), which a fresh build installs. \
-The image published for 2026.49 does not have it: its build reused a cached \
-`apt-get upgrade` layer, and Docker Scout reads that image. 2026.49.1 builds its \
-image from scratch (`docker.yml`, no layer cache), and this entry then fails the \
-build as unused — delete it then..
+The image first published for 2026.49 did not have it: its build reused a \
+cached `apt-get upgrade` layer. It was rebuilt from scratch on 2026-12-07 \
+(`docker.yml` dispatched for v2026.49, no layer cache). Once the scanners \
+have read the new image, the gate lists this entry as not reported any more: \
+delete it when that holds.
 
 It is reached only by a TLS client that enables DANE (SSL_dane_enable) and checks \
 TLSA records. Python's ssl module exposes no DANE at all, and mailradar reads no \
@@ -610,10 +613,11 @@ why = """
 OpenSSL advisory of 2026-11-17, which rates it Low; Trivy reports it as high \
 against the 3.5.9-1~deb13u1 a fresh build now installs. Fixed upstream in 3.5.10, released on 2026-12-01, and in Debian by DSA-6682-1 \
 (2026-12-04, 3.5.10-1~deb13u1 in trixie-security), which a fresh build installs. \
-The image published for 2026.49 does not have it: its build reused a cached \
-`apt-get upgrade` layer, and Docker Scout reads that image. 2026.49.1 builds its \
-image from scratch (`docker.yml`, no layer cache), and this entry then fails the \
-build as unused — delete it then.. No `source`: the reason below holds whichever scanner reports it.
+The image first published for 2026.49 did not have it: its build reused a \
+cached `apt-get upgrade` layer. It was rebuilt from scratch on 2026-12-07 \
+(`docker.yml` dispatched for v2026.49, no layer cache). Once the scanners \
+have read the new image, the gate lists this entry as not reported any more: \
+delete it when that holds. No `source`: the reason below holds whichever scanner reports it.
 
 It is reached only by a QUIC server whose peers open streams it rejects and \
 reset them. Python's ssl module exposes no QUIC, client or server. mailradar's \
@@ -645,10 +649,11 @@ OpenSSL's advisory of 2026-11-24 (secadv/20261124.txt) names 3.5.10 as the fixed
 version. \
 Fixed upstream in 3.5.10, released on 2026-12-01, and in Debian by DSA-6682-1 \
 (2026-12-04, 3.5.10-1~deb13u1 in trixie-security), which a fresh build installs. \
-The image published for 2026.49 does not have it: its build reused a cached \
-`apt-get upgrade` layer, and Docker Scout reads that image. 2026.49.1 builds its \
-image from scratch (`docker.yml`, no layer cache), and this entry then fails the \
-build as unused — delete it then.. No `source`: Docker Scout reads the same \
+The image first published for 2026.49 did not have it: its build reused a \
+cached `apt-get upgrade` layer. It was rebuilt from scratch on 2026-12-07 \
+(`docker.yml` dispatched for v2026.49, no layer cache). Once the scanners \
+have read the new image, the gate lists this entry as not reported any more: \
+delete it when that holds. No `source`: Docker Scout reads the same \
 package, and the reason below holds whichever scanner reports it.
 
 It is reached only through OpenSSL's QUIC stack, and nothing in this image \
@@ -685,10 +690,11 @@ with CRL checking enabled, costs CPU time quadratic in their number \
 version. Docker Scout reports it as high. \
 Fixed upstream in 3.5.10, released on 2026-12-01, and in Debian by DSA-6682-1 \
 (2026-12-04, 3.5.10-1~deb13u1 in trixie-security), which a fresh build installs. \
-The image published for 2026.49 does not have it: its build reused a cached \
-`apt-get upgrade` layer, and Docker Scout reads that image. 2026.49.1 builds its \
-image from scratch (`docker.yml`, no layer cache), and this entry then fails the \
-build as unused — delete it then..
+The image first published for 2026.49 did not have it: its build reused a \
+cached `apt-get upgrade` layer. It was rebuilt from scratch on 2026-12-07 \
+(`docker.yml` dispatched for v2026.49, no layer cache). Once the scanners \
+have read the new image, the gate lists this entry as not reported any more: \
+delete it when that holds.
 
 It is reached only when a certificate is verified with CRL checking enabled. \
 Python's ssl does not enable it: ssl.create_default_context(), the only context \
