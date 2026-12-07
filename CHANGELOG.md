@@ -12,6 +12,8 @@ and `tests/test_version_contract.py` has been enforcing the real form all along.
 
 ## [Unreleased]
 
+## [2026.49.1] - 2026-12-07
+
 ### Fixed
 
 - **The release image is built from scratch, so Debian's patches reach it.** `docker.yml` built
@@ -1871,7 +1873,8 @@ and `tests/test_version_contract.py` has been enforcing the real form all along.
   a file with one domain per line.
 - Color-coded Rich terminal output.
 
-[Unreleased]: https://github.com/maksimtech/mailradar/compare/v2026.49...HEAD
+[Unreleased]: https://github.com/maksimtech/mailradar/compare/v2026.49.1...HEAD
+[2026.49.1]: https://github.com/maksimtech/mailradar/compare/v2026.49...v2026.49.1
 [2026.49]: https://github.com/maksimtech/mailradar/compare/v2026.48...v2026.49
 [2026.48]: https://github.com/maksimtech/mailradar/compare/v2026.47.1...v2026.48
 [2026.47.1]: https://github.com/maksimtech/mailradar/compare/v2026.47...v2026.47.1
