@@ -6,6 +6,8 @@ import unittest
 from datetime import date
 from pathlib import Path
 
+import yaml
+
 ROOT = Path(__file__).resolve().parent.parent
 DOCKERFILE = (ROOT / "Dockerfile").read_text(encoding="utf-8")
 DOCKER_WORKFLOW = (ROOT / ".github" / "workflows" / "docker.yml").read_text(encoding="utf-8")
@@ -81,10 +83,23 @@ class TestDockerWorkflow(unittest.TestCase):
             r"github\.event_name != 'schedule' && format\('maksimtech/mailradar:\{0\}'",
         )
 
-    def test_schedule_builds_without_cache(self):
-        # Without this the GHA cache reuses the apt-get upgrade layer
-        # and then a rebuild never picks up the Debian patches
-        self.assertIn("no-cache: ${{ github.event_name == 'schedule' }}", DOCKER_WORKFLOW)
+    def test_every_published_image_is_built_without_cache(self):
+        # Without this the GHA cache reuses the apt-get upgrade layer, and the
+        # image never picks up Debian's patches. It held for the weekly rebuild
+        # only: the release image of 2026.49 (2026-12-07) reused that layer and
+        # shipped openssl 3.5.9, three days after DSA-6682-1 had published
+        # 3.5.10. A tag, a dispatch and the schedule all build from scratch.
+        doc = yaml.safe_load(DOCKER_WORKFLOW)
+        steps = [s for job in doc["jobs"].values() for s in job.get("steps", [])]
+        pushes = [s for s in steps
+                  if str(s.get("uses", "")).startswith("docker/build-push-action@")
+                  and s.get("with", {}).get("push") is True]
+        self.assertTrue(pushes, "no step pushes an image")
+        for step in pushes:
+            with_ = step["with"]
+            self.assertIs(with_.get("no-cache"), True, step.get("name"))
+            self.assertNotIn("cache-from", with_, step.get("name"))
+            self.assertIs(with_.get("pull"), True, step.get("name"))
 
     def test_workflow_does_not_create_tags_or_releases(self):
         # git tag è ammesso solo in lettura (--list)
