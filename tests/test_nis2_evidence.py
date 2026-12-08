@@ -16,6 +16,7 @@ on; there is no penetration test, so the document says there is none.
 from __future__ import annotations
 
 import ast
+import ipaddress
 import re
 from pathlib import Path
 
@@ -80,6 +81,55 @@ def hosts_in_code() -> dict[str, set[str]]:
                 continue
             for host in URL_HOST.findall(node.value):
                 found.setdefault(host.lower().rstrip("."), set()).add(path.name)
+            # An address asked by address, with no URL around it: the public
+            # resolver of the split-horizon check (#150) is the one.
+            if _is_address(node.value.strip()):
+                found.setdefault(node.value.strip(), set()).add(path.name)
+    return found
+
+
+def _is_address(value: str) -> bool:
+    try:
+        ipaddress.ip_address(value)
+    except ValueError:
+        return False
+    return True
+
+
+def dns_types_asked() -> set[str]:
+    """The record types passed to `resolve(name, rdtype)` anywhere in the package.
+
+    A literal is read as is; a name is read from the `for` loop over a tuple of
+    literals that binds it. Anything else fails: a type this cannot read is a
+    query the document might be missing.
+    """
+    found: set[str] = set()
+    for path in sorted(PACKAGE.rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        loops: dict[str, set[str]] = {}
+        for node in ast.walk(tree):
+            if (
+                isinstance(node, ast.For)
+                and isinstance(node.target, ast.Name)
+                and isinstance(node.iter, ast.Tuple)
+                and all(isinstance(e, ast.Constant) and isinstance(e.value, str) for e in node.iter.elts)
+            ):
+                loops.setdefault(node.target.id, set()).update(e.value for e in node.iter.elts)
+        for node in ast.walk(tree):
+            if not (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr == "resolve"
+                and len(node.args) >= 2
+            ):
+                continue
+            rdtype = node.args[1]
+            if isinstance(rdtype, ast.Constant) and isinstance(rdtype.value, str):
+                found.add(rdtype.value)
+            elif isinstance(rdtype, ast.Name) and rdtype.id in loops:
+                found.update(loops[rdtype.id])
+            else:
+                raise AssertionError(f"{path.name}:{node.lineno}: cannot read the record type of {ast.unparse(node)}")
     return found
 
 
@@ -134,6 +184,30 @@ def test_the_host_rule_skips_docstrings_and_the_user_agent_link():
     assert "127.0.0.1" not in hosts
     assert "github.com" not in hosts
     assert "publicsuffix.org" not in hosts
+
+
+def test_the_host_rule_counts_an_address_asked_by_address():
+    """The split-horizon check (#150) asks Cloudflare's resolver by its address,
+    in a constant with no URL around it; the rule read only URLs and missed it."""
+    assert "1.1.1.1" in hosts_in_code()
+
+
+# DNS record types the document names by what they carry rather than by type:
+# A and AAAA are "does the domain, or a host MailRadar could not connect to,
+# exist", TXT carries SPF, DMARC, DKIM, BIMI, MTA-STS and TLS-RPT. Any other type
+# is a query the document has to name.
+DNS_TYPES_NAMED_BY_PURPOSE = {"A", "AAAA", "TXT"}
+
+
+def test_every_dns_record_type_asked_is_named(doc):
+    """MX came with #125 and the TLSA record of each MX with the DANE check (#181);
+    the document named MX and not TLSA. The next type the code asks for turns
+    this red."""
+    types = dns_types_asked()
+    assert {"A", "TXT", "MX"} <= types, f"the rule found only {sorted(types)}"
+    text = prose(doc)
+    missing = sorted(t for t in types - DNS_TYPES_NAMED_BY_PURPOSE if not re.search(rf"\b{t}\b", text))
+    assert not missing, f"docs/nis2-compliance.md does not name the DNS queries of type {missing}"
 
 
 def test_the_cache_declared_is_the_one_written(doc, monkeypatch, tmp_path):
