@@ -67,6 +67,23 @@ and `tests/test_version_contract.py` has been enforcing the real form all along.
   against glibc 2.41-12+deb13u4 in the image built for 2026.48, with review on 2026-12-08. The
   `v2026.49` and `latest` images rebuilt from scratch on 2026-12-07 carry libc6 2.41-12+deb13u5 on
   both architectures (measured with `dpkg`), and Docker Scout no longer reports either.
+- **The six OpenSSL entries are deleted: the published image has DSA-6682-1.** CVE-2026-107496
+  (advisory of 2026-11-10), CVE-2026-107493 and CVE-2026-124709 (2026-11-17), CVE-2026-84786,
+  CVE-2026-121482 and CVE-2026-107494 (2026-11-24) were accepted against openssl 3.5.7-1~deb13u3 and
+  3.5.9-1~deb13u1, with review on 2026-12-15 (maksimtech/apkradar#115). The image published for
+  2026.49 carries libssl3t64, openssl and openssl-provider-legacy 3.5.10-1~deb13u1 on amd64 and
+  arm64 (measured with `dpkg` in the pulled image). Docker Scout closed its OpenSSL alerts by
+  2026-12-07T16:54Z and its analyses of the published image since then have no finding at all; Trivy
+  closed CVE-2026-124709 and CVE-2026-107494 at 2026-12-06T13:39Z. The gate run on the alerts of
+  2026-12-08 is clean without them.
+- **The zlib entry is deleted: Debian fixed it in trixie.** CVE-2026-85091 (`gz_write()` after a
+  failed `write()`) was accepted as open in every Debian suite, with review on 2026-12-31.
+  DSA-6613-1 (2026-11-07) fixed it in trixie at 1:1.3.dfsg+really1.3.1-1+deb13u1, which the image
+  published for 2026.49 carries on amd64 and arm64 (measured with `dpkg` in the pulled image); Docker
+  Scout closed its alert on 2026-11-09. The gate did not list the entry as unused because Docker
+  Scout has no open alert at all, and an empty scanner is not read as a clean one. The perl and
+  sqlite entries stay: Debian still lists both as vulnerable in trixie (no-dsa), and Trivy still
+  reports sqlite and CVE-2026-9538 in perl.
 
 ## [2026.49] - 2026-12-07
 

@@ -25,7 +25,7 @@
 # The four below are not one case, although every scanner prints them the same
 # way — "no fix available", one line, no distinction:
 #
-#   zlib, perl   open in bookworm, trixie, sid and forky alike, nothing
+#   perl         open in bookworm, trixie, sid and forky alike, nothing
 #                scheduled anywhere. Waiting is not a plan; the Debian bug is
 #                where evidence goes.
 #   attr, acl    already fixed in unstable, filed no-dsa for trixie *because the
@@ -39,24 +39,12 @@
 # (tests/test_workflow_set.py, RETIRED). It is still in the image until the
 # trixie point release. acl is reported by Trivy now; its entry is in the Trivy
 # block at the end of this file, with the reason it had under Snyk's id.
+#
+# zlib has no entry since 2026-12-08, because it was fixed: CVE-2026-85091 stood
+# here as open in every suite until DSA-6613-1 (2026-11-07) fixed it in trixie at
+# 1:1.3.dfsg+really1.3.1-1+deb13u1, the version the image published for 2026.49
+# carries on amd64 and arm64. Docker Scout closed its alert on 2026-11-09.
 # ─────────────────────────────────────────────────────────────────────────────
-
-[[exception]]
-id = "CVE-2026-85091"
-source = "Docker Scout"
-where = "zlib 1:1.3.dfsg+really1.3.1-1, python slim-trixie base image"
-why = """
-Debian reports no fixed version in any suite — open in bookworm, trixie, sid and \
-forky, urgency not yet assigned, Debian bug 1146895. There is nothing to wait \
-for and nothing to ask for; what moves a flaw in this state is evidence on that \
-bug.
-
-Nothing in this repository can close it either: the package comes from the base \
-image and is rebuilt at every release. An out-of-bounds write reached through \
-gzprintf; mailradar touches zlib only through Python's own module, for HTTP \
-decompression of responses it requested.
-"""
-review_by = "2026-12-31"
 
 [[exception]]
 id = "CVE-2026-82560"
@@ -468,191 +456,3 @@ checked on 2026-11-02). Accepted on that ground, not on waiting for \
 Debian: the review date is when to look for a base image with a fixed sqlite3.
 """
 review_by = "2026-12-31"
-
-# ─────────────────────────────────────────────────────────────────────────────
-# OpenSSL issues Docker Scout reported on main on 2026-11-20, against the trixie
-# libssl3t64 of the base image: one of the 2026-11-10 advisory, one of the
-# 2026-11-17 advisory, and CVE-2026-84786 (DANE, in the 2026-11-24 advisory).
-# The other four of the first two advisories, accepted in the other Radars, are
-# not reported here: an entry for them would fail the gate as unused. Review by
-# 2026-12-15.
-# ─────────────────────────────────────────────────────────────────────────────
-
-[[exception]]
-id = "CVE-2026-107496"
-source = "Docker Scout"
-where = "openssl 3.5.7-1~deb13u3 (libssl3t64), python:3.14-slim-trixie base image"
-why = """
-OpenSSL advisory of 2026-11-10, which rates it Low; Docker Scout reports it as \
-high. Fixed upstream in 3.5.10, released on 2026-12-01, and in Debian by DSA-6682-1 \
-(2026-12-04, 3.5.10-1~deb13u1 in trixie-security), which a fresh build installs. \
-The image first published for 2026.49 did not have it: its build reused a \
-cached `apt-get upgrade` layer. It was rebuilt from scratch on 2026-12-07 \
-(`docker.yml` dispatched for v2026.49, no layer cache). Once the scanners \
-have read the new image, the gate lists this entry as not reported any more: \
-delete it when that holds.
-
-It is reached only by CMS_encrypt() to a recipient certificate an attacker \
-supplies; nothing in mailradar encrypts a CMS message. mailradar's own TLS is Python's ssl module over TCP (httpx, dnspython's DoH \
-when used, and smtplib/imaplib with STARTTLS); it runs no server at all. \
-cryptography only loads DKIM public keys to measure them, and its wheel \
-carries its own OpenSSL, not the image's.
-"""
-review_by = "2026-12-15"
-
-[[exception]]
-id = "CVE-2026-107493"
-source = "Docker Scout"
-where = "openssl 3.5.7-1~deb13u3 (libssl3t64), python:3.14-slim-trixie base image"
-why = """
-OpenSSL advisory of 2026-11-17, which rates it Low; Docker Scout reports it as \
-high. Fixed upstream in 3.5.10, released on 2026-12-01, and in Debian by DSA-6682-1 \
-(2026-12-04, 3.5.10-1~deb13u1 in trixie-security), which a fresh build installs. \
-The image first published for 2026.49 did not have it: its build reused a \
-cached `apt-get upgrade` layer. It was rebuilt from scratch on 2026-12-07 \
-(`docker.yml` dispatched for v2026.49, no layer cache). Once the scanners \
-have read the new image, the gate lists this entry as not reported any more: \
-delete it when that holds.
-
-It is reached only by an application that passes a stack of its own to \
-PEM_X509_INFO_read_bio_ex() and keeps using it after a failed read. OpenSSL \
-itself never does, and Python's ssl loads its CA bundle through \
-SSL_CTX_load_verify_locations(), which passes no stack of its own. mailradar's own TLS is Python's ssl module over TCP (httpx, dnspython's DoH \
-when used, and smtplib/imaplib with STARTTLS); it runs no server at all. \
-cryptography only loads DKIM public keys to measure them, and its wheel \
-carries its own OpenSSL, not the image's.
-"""
-review_by = "2026-12-15"
-
-[[exception]]
-id = "CVE-2026-84786"
-source = "Docker Scout"
-where = "openssl 3.5.7-1~deb13u3 (libssl3t64), python:3.14-slim-trixie base image"
-why = """
-A DANE-enabled TLS client may dereference a NULL pointer on an unusual pair of \
-certificate and TLSA records. OpenSSL's advisory of 2026-11-24 \
-(secadv/20261124.txt) rates it Low and names 3.5.10 as the fixed version; the \
-fix is openssl/openssl#33634. Docker Scout reports it as high. \
-Fixed upstream in 3.5.10, released on 2026-12-01, and in Debian by DSA-6682-1 \
-(2026-12-04, 3.5.10-1~deb13u1 in trixie-security), which a fresh build installs. \
-The image first published for 2026.49 did not have it: its build reused a \
-cached `apt-get upgrade` layer. It was rebuilt from scratch on 2026-12-07 \
-(`docker.yml` dispatched for v2026.49, no layer cache). Once the scanners \
-have read the new image, the gate lists this entry as not reported any more: \
-delete it when that holds.
-
-It is reached only by a TLS client that enables DANE (SSL_dane_enable) and checks \
-TLSA records. Python's ssl module exposes no DANE at all, and mailradar reads no \
-TLSA record. mailradar's own TLS is Python's ssl module over TCP (httpx, \
-dnspython's DoH when used, and smtplib/imaplib with STARTTLS); it runs no server \
-at all. cryptography only loads DKIM public keys to measure them, and its wheel \
-carries its own OpenSSL, not the image's.
-"""
-review_by = "2026-12-15"
-
-# ─────────────────────────────────────────────────────────────────────────────
-# CVE-2026-124709 (OpenSSL advisory of 2026-11-17), reported by Trivy on
-# 2026-11-21 against the openssl 3.5.9-1~deb13u1 a fresh build now installs.
-# Docker Scout never reported it here, so it had no entry; the other Radars hold
-# it for both scanners. Review on 2026-12-15, with the other OpenSSL entries.
-# ─────────────────────────────────────────────────────────────────────────────
-
-[[exception]]
-id = "CVE-2026-124709"
-where = "openssl 3.5.9-1~deb13u1 (libssl3t64, openssl, openssl-provider-legacy), python:3.14-slim-trixie base image"
-why = """
-OpenSSL advisory of 2026-11-17, which rates it Low; Trivy reports it as high \
-against the 3.5.9-1~deb13u1 a fresh build now installs. Fixed upstream in 3.5.10, released on 2026-12-01, and in Debian by DSA-6682-1 \
-(2026-12-04, 3.5.10-1~deb13u1 in trixie-security), which a fresh build installs. \
-The image first published for 2026.49 did not have it: its build reused a \
-cached `apt-get upgrade` layer. It was rebuilt from scratch on 2026-12-07 \
-(`docker.yml` dispatched for v2026.49, no layer cache). Once the scanners \
-have read the new image, the gate lists this entry as not reported any more: \
-delete it when that holds. No `source`: the reason below holds whichever scanner reports it.
-
-It is reached only by a QUIC server whose peers open streams it rejects and \
-reset them. Python's ssl module exposes no QUIC, client or server. mailradar's \
-own TLS is Python's ssl module over TCP (httpx, dnspython's DoH when used, and \
-smtplib/imaplib with STARTTLS); it runs no server at all. cryptography only \
-loads DKIM public keys to measure them, and its wheel carries its own OpenSSL, \
-not the image's.
-"""
-review_by = "2026-12-15"
-
-# ─────────────────────────────────────────────────────────────────────────────
-# CVE-2026-107494 (OpenSSL, QUIC; incomplete fix of CVE-2026-84784), reported by
-# Trivy on 2026-11-23 against the base image's openssl 3.5.9-1~deb13u1
-# (maksimtech/apkradar#134). Fixed upstream in 3.5.10 (2026-12-01), in Debian by DSA-6682-1 (2026-12-04). Review by
-# 2026-12-15, with the other OpenSSL entries.
-# ─────────────────────────────────────────────────────────────────────────────
-
-[[exception]]
-id = "CVE-2026-107494"
-where = "openssl 3.5.9-1~deb13u1 (libssl3t64, openssl, openssl-provider-legacy), python:3.14-slim-trixie base image"
-why = """
-The fix for CVE-2026-84784 (OpenSSL advisory of 2026-09-29, rated Low, fixed in \
-3.5.9) was incomplete: OpenSSL's QUIC stack still queues a RETIRE_CONNECTION_ID \
-frame for every retransmitted NEW_CONNECTION_ID frame, without limit, so a \
-malicious QUIC peer can exhaust memory. Trivy reports it as high, from \
-CISA-ADP's CVSS 7.5; OpenSSL rates it Low. The fix was committed to the 3.5 \
-branch on 2026-11-22 (openssl/openssl#33544, closed as applied by hand), and \
-OpenSSL's advisory of 2026-11-24 (secadv/20261124.txt) names 3.5.10 as the fixed \
-version. \
-Fixed upstream in 3.5.10, released on 2026-12-01, and in Debian by DSA-6682-1 \
-(2026-12-04, 3.5.10-1~deb13u1 in trixie-security), which a fresh build installs. \
-The image first published for 2026.49 did not have it: its build reused a \
-cached `apt-get upgrade` layer. It was rebuilt from scratch on 2026-12-07 \
-(`docker.yml` dispatched for v2026.49, no layer cache). Once the scanners \
-have read the new image, the gate lists this entry as not reported any more: \
-delete it when that holds. No `source`: Docker Scout reads the same \
-package, and the reason below holds whichever scanner reports it.
-
-It is reached only through OpenSSL's QUIC stack, and nothing in this image \
-speaks QUIC. In the image built from main on 2026-11-24 (`--pull --no-cache`, \
-then `ldd` on every ELF file), the system libssl is loaded only by Python's \
-`_ssl`, apt's http method and the `openssl` binary. Python's ssl module exposes \
-no QUIC, client or server. There is no curl or wget, and no Python package that \
-speaks QUIC or HTTP/3 (aioquic, qh3, niquests, h2, pycurl, curl_cffi: none \
-installed); dnspython would speak DNS over QUIC only with aioquic, and in the \
-image `dns.quic.have_quic` is False. mailradar's own TLS is Python's ssl module \
-over TCP (httpx, dnspython's DoH when used, and smtplib/imaplib with STARTTLS); \
-it runs no server at all. cryptography only loads DKIM public keys to measure \
-them, and its wheel carries its own OpenSSL, not the image's.
-"""
-review_by = "2026-12-15"
-
-# ─────────────────────────────────────────────────────────────────────────────
-# CVE-2026-121482 (OpenSSL, CRL distribution points), reported by Docker Scout on
-# main on 2026-11-21 against the trixie openssl of the base image
-# (maksimtech/apkradar#124). Fixed upstream in 3.5.10 (2026-12-01), in Debian by DSA-6682-1 (2026-12-04). Review by
-# 2026-12-15, with the other OpenSSL entries.
-# ─────────────────────────────────────────────────────────────────────────────
-
-[[exception]]
-id = "CVE-2026-121482"
-source = "Docker Scout"
-where = "openssl 3.5.7-1~deb13u3 (openssl, libssl3t64), python:3.14-slim-trixie base image"
-why = """
-crl_crldp_check() rebuilds the name of every CRL distribution point of a \
-certificate on each CRL check, so a certificate with very many of them, verified \
-with CRL checking enabled, costs CPU time quadratic in their number \
-(openssl/openssl#33546, merged upstream on 2026-11-18). OpenSSL's advisory of \
-2026-11-24 (secadv/20261124.txt) rates it Low and names 3.5.10 as the fixed \
-version. Docker Scout reports it as high. \
-Fixed upstream in 3.5.10, released on 2026-12-01, and in Debian by DSA-6682-1 \
-(2026-12-04, 3.5.10-1~deb13u1 in trixie-security), which a fresh build installs. \
-The image first published for 2026.49 did not have it: its build reused a \
-cached `apt-get upgrade` layer. It was rebuilt from scratch on 2026-12-07 \
-(`docker.yml` dispatched for v2026.49, no layer cache). Once the scanners \
-have read the new image, the gate lists this entry as not reported any more: \
-delete it when that holds.
-
-It is reached only when a certificate is verified with CRL checking enabled. \
-Python's ssl does not enable it: ssl.create_default_context(), the only context \
-mailradar builds (sender.py, for SMTP), sets VERIFY_X509_STRICT, \
-VERIFY_X509_TRUSTED_FIRST and VERIFY_X509_PARTIAL_CHAIN and no VERIFY_CRL_CHECK \
-flag, and mailradar adds none. httpx and dnspython's DoH use the same defaults. \
-cryptography only loads DKIM public keys to measure them, and its wheel carries \
-its own OpenSSL, not the image's.
-"""
-review_by = "2026-12-15"
