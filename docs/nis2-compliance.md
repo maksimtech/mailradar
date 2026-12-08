@@ -56,18 +56,21 @@ Contatta però servizi esterni, e il cliente deve saperlo per valutarne l'uso:
 | `eur-lex.europa.eu` | `check`, `report`, quando ci sono rilievi da citare | il riferimento dell'atto e degli articoli citati |
 | `publications.europa.eu` | come sopra | come sopra |
 | `www.normattiva.it` | come sopra | come sopra |
+| `1.1.1.1` | `check`, `batch`, `report`, `send`, solo se tutti i resolver DNS del sistema hanno un indirizzo privato o locale e il dominio, letto da loro, risulta senza SPF, DMARC e DKIM | il nome del dominio analizzato, in due interrogazioni TXT (`<dominio>` e `_dmarc.<dominio>`); è il resolver pubblico di Cloudflare, chiesto per distinguere una vista DNS interna da record davvero assenti |
 <!-- hosts:end -->
 
 Oltre a questi, raggiunge il dominio analizzato e chi esso indica:
 
 - interrogazioni DNS attraverso il resolver del sistema (MX, SPF, DMARC, DKIM, BIMI,
-  MTA-STS, TLS-RPT);
+  MTA-STS, TLS-RPT); per ogni MX, il record TLSA di `_25._tcp.<mx>`, chiesto con il flag
+  AD per sapere se il resolver lo ha validato con DNSSEC; con `discover`, anche il SOA e i
+  TXT del dominio, in cerca di indirizzi di contatto;
 - `https://mta-sts.<dominio>/.well-known/mta-sts.txt`;
 - l'immagine SVG all'indirizzo che il record BIMI del dominio pubblica, su qualunque host;
 - con `discover`, le pagine pubbliche del sito del dominio e di al massimo dieci
   sottodomini trovati su crt.sh;
 - con `mailradar send`, il server SMTP indicato dall'utente, che riceve il report e
-  l'indirizzo del destinatario. È l'unico comando che consegna dati a un terzo, e lo fa
+  l'indirizzo del destinatario. È l'unico comando che consegna il report a un terzo, e lo fa
   solo su richiesta esplicita.
 
 Le richieste dei testi di legge e quelle alle pagine del sito fatte da `discover` si

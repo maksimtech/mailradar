@@ -24,6 +24,16 @@ and `tests/test_version_contract.py` has been enforcing the real form all along.
   `latest` images were rebuilt from scratch the same day by a dispatch of the workflow, and carry
   openssl 3.5.10-1~deb13u1 (measured with `dpkg`). There is no 2026.49.1: nothing the package
   ships changed, and the PyPI package uses the system's OpenSSL, not the image's.
+- **The NIS2 document names every DNS query and every host MailRadar contacts.**
+  `docs/nis2-compliance.md` listed the record types MailRadar asks for without TLSA, which the
+  DANE check (#181) asks for each MX with the AD flag, and without SOA, which `discover` asks
+  for to find a contact address; its host table did not have `1.1.1.1`, Cloudflare's public
+  resolver, which the split-horizon check (#150) asks for TXT records of the domain and of
+  `_dmarc.<domain>` when every system resolver is private and the domain shows no SPF, DMARC or
+  DKIM. It also said `mailradar send` was the only command that gives data to a third party;
+  it is the only one that delivers the report. `tests/test_nis2_evidence.py` now finds every
+  record type passed to `resolve()` in the package and every address written as a constant, and
+  fails when the document does not name it.
 
 ### Security
 
