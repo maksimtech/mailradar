@@ -14,6 +14,19 @@ and `tests/test_version_contract.py` has been enforcing the real form all along.
 
 ### Fixed
 
+- **The Docker image installs the versions in `uv.lock`, with their hashes, as in apkradar
+  (maksimtech/apkradar#178).** The Dockerfile installed mailradar with `pip install`, which
+  resolved the ranges in `pyproject.toml` on the day of the build: the image published for 2026.49,
+  rebuilt from scratch on 2026-12-07, carried 9 of its 25 dependencies at another version than
+  `uv.lock`, which holds them under the 14-day rule (measured on 2026-12-08), among them
+  cryptography 51.0.1, a major release the lock has not taken, for 50.0.2. The build now runs
+  `uv export --frozen --no-dev --no-emit-project` and installs that list with
+  `pip install --require-hashes --only-binary :all:`; mailradar goes in after it with `--no-deps`,
+  and `pip check` stops the build if the lock does not satisfy it. uv 0.13.9 comes from its own
+  image, pinned to its digest, as a bind mount: it is in no layer of the image, and Renovate moves
+  it after the same 14 days. The retry without `--only-binary :all:` on both branches is gone: it
+  could only install the same pure-Python wheel again, and the image builds without it for amd64
+  and arm64 (`tests/test_docker_contract.py`).
 - **The release image is built from scratch, so Debian's patches reach it.** `docker.yml` built
   without a layer cache only for the weekly rebuild of `latest`; a tag and a dispatch reused the
   cached `apt-get upgrade` layer. The image published for 2026.49 on 2026-12-07 therefore shipped

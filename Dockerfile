@@ -47,26 +47,38 @@ ARG MAILRADAR_VERSION=
 # Upgrade pip: the copy in the base image has known CVEs.
 RUN pip install --no-cache-dir --root-user-action=ignore -U pip
 
-COPY pyproject.toml README.md LICENSE /app/build/
+COPY pyproject.toml uv.lock README.md LICENSE /app/build/
 COPY mailradar/ /app/build/mailradar/
 
-# `--only-binary :all:` first on both branches, so nothing is compiled while building
-# this image if it can be helped: it is built for amd64 and arm64, and a dependency
-# without an aarch64 wheel would be compiled under QEMU — tens of minutes or an
-# out-of-memory, in a release.
+# The dependencies are uv.lock's, on both branches: `uv export` writes them with
+# their hashes, pip installs that list with `--require-hashes`, and mailradar goes
+# in after them with `--no-deps`. The ranges in pyproject.toml used to be resolved
+# here on the day of the build, and the image of 2026.49 carried 9 of its 25
+# dependencies at another version than the lock's, which holds them under the
+# 14-day rule: cryptography 51 among them, a major release the lock has not taken.
+# `pip check` stops the build if the lock does not satisfy the mailradar installed:
+# to rebuild an old release from PyPI, build from its tag, whose lock goes with it.
 #
-# The retry without that flag is older than this change and is kept as it was. Why it
-# is needed is not recorded, and removing it would make this build stricter than it has
-# ever been for a reason that cannot be checked without a Docker daemon.
-RUN case "${MAILRADAR_SOURCE}" in \
+# uv comes from its own image, pinned to a release and its digest, as a bind mount:
+# it runs for the export and is in no layer of this image.
+#
+# `--only-binary :all:` on every install, so nothing is compiled while building this
+# image: it is built for amd64 and arm64, and a dependency without an aarch64 wheel
+# would be compiled under QEMU — tens of minutes or an out-of-memory, in a release.
+# Both branches used to retry without the flag, for a reason nobody had recorded;
+# with the dependencies from the lock and mailradar a pure-Python wheel installed
+# with `--no-deps`, the retry could only install the same wheel again.
+RUN --mount=from=ghcr.io/astral-sh/uv:0.13.9@sha256:d3b601f0c7b118bc1753febf7c41cc80981df678445e0254284eecf84db79a7d,source=/uv,target=/usr/local/bin/uv \
+    uv export --frozen --no-dev --no-emit-project --no-header --format requirements.txt --project /app/build -o /app/build/requirements.txt && \
+    pip install --no-cache-dir --root-user-action=ignore --only-binary :all: --require-hashes -r /app/build/requirements.txt && \
+    case "${MAILRADAR_SOURCE}" in \
         local) pip wheel --no-deps --no-cache-dir --wheel-dir /app/wheel /app/build && \
-               { pip install --no-cache-dir --root-user-action=ignore --only-binary :all: /app/wheel/*.whl || \
-                 pip install --no-cache-dir --root-user-action=ignore /app/wheel/*.whl ; } ;; \
+               pip install --no-cache-dir --root-user-action=ignore --only-binary :all: --no-deps /app/wheel/*.whl ;; \
         pypi) test -n "${MAILRADAR_VERSION}" || { echo "MAILRADAR_VERSION is required with MAILRADAR_SOURCE=pypi" >&2; exit 1; } && \
-              { pip install --no-cache-dir --root-user-action=ignore --only-binary :all: "mailradar==${MAILRADAR_VERSION}" || \
-                pip install --no-cache-dir --root-user-action=ignore "mailradar==${MAILRADAR_VERSION}" ; } ;; \
+              pip install --no-cache-dir --root-user-action=ignore --only-binary :all: --no-deps "mailradar==${MAILRADAR_VERSION}" ;; \
         *) echo "MAILRADAR_SOURCE must be 'local' or 'pypi'" >&2; exit 1 ;; \
     esac && \
+    pip check && \
     rm -rf /app/build /app/wheel
 
 # Remove pip: the runtime does not need it, and the packages vendored inside it
