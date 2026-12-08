@@ -210,6 +210,51 @@ def test_every_dns_record_type_asked_is_named(doc):
     assert not missing, f"docs/nis2-compliance.md does not name the DNS queries of type {missing}"
 
 
+def commands_calling(*names: str) -> set[str]:
+    """The CLI commands (functions under @app.command) whose body calls one of `names`."""
+    tree = ast.parse((PACKAGE / "cli.py").read_text(encoding="utf-8"))
+    found = set()
+    for node in tree.body:
+        if not isinstance(node, ast.FunctionDef) or not any(
+            isinstance(d, ast.Call) and getattr(d.func, "attr", None) == "command" for d in node.decorator_list
+        ):
+            continue
+        for call in ast.walk(node):
+            if isinstance(call, ast.Call):
+                called = getattr(call.func, "id", None) or getattr(call.func, "attr", None)
+                if called in names:
+                    found.add(node.name)
+    return found
+
+
+def when_cell(block: str, host: str) -> set[str]:
+    """The backticked command names in the "Quando" cell of a host's row."""
+    for line in block.splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if line.lstrip().startswith("|") and cells[0] == f"`{host}`":
+            return set(re.findall(r"`([a-z]+)`", cells[1]))
+    raise AssertionError(f"no row for {host}")
+
+
+# The commands that reach a host: analyze_domain asks the keyservers (lookup_gpg)
+# and, behind a private resolver, the public one; `discover` asks the keyservers
+# for every address it finds.
+REACHED_BY = {
+    "keys.openpgp.org": ("analyze_domain", "run_discover"),
+    "keyserver.ubuntu.com": ("analyze_domain", "run_discover"),
+    "1.1.1.1": ("analyze_domain",),
+}
+
+
+@pytest.mark.parametrize("host", sorted(REACHED_BY))
+def test_the_commands_said_to_reach_a_host_are_the_ones_that_do(doc, host):
+    """The keyserver rows said `check` and `discover`; `batch`, `report` and `send`
+    run the same analyze_domain, which looks the domain's addresses up."""
+    commands = commands_calling(*REACHED_BY[host])
+    assert {"check", "batch"} <= commands, f"the rule found only {sorted(commands)}"
+    assert when_cell(section(doc, "hosts"), host) == commands
+
+
 def test_the_cache_declared_is_the_one_written(doc, monkeypatch, tmp_path):
     monkeypatch.delenv("MAILRADAR_HOME", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
