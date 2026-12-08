@@ -51,8 +51,8 @@ Contatta però servizi esterni, e il cliente deve saperlo per valutarne l'uso:
 | --- | --- | --- |
 | `crt.sh` | `discover` | il dominio analizzato |
 | `rdap.org` | `discover` | il dominio analizzato |
-| `keys.openpgp.org` | `check`, `discover` | indirizzi del dominio analizzato: security@, dpo@, admin@, postmaster@, privacy@ e quelli trovati da `discover` |
-| `keyserver.ubuntu.com` | `check`, `discover` | gli stessi indirizzi |
+| `keys.openpgp.org` | `check`, `batch`, `report`, `send`, `discover` | indirizzi del dominio analizzato: security@, dpo@, admin@, postmaster@, privacy@ e quelli trovati da `discover` |
+| `keyserver.ubuntu.com` | `check`, `batch`, `report`, `send`, `discover` | gli stessi indirizzi |
 | `eur-lex.europa.eu` | `check`, `report`, quando ci sono rilievi da citare | il riferimento dell'atto e degli articoli citati |
 | `publications.europa.eu` | come sopra | come sopra |
 | `www.normattiva.it` | come sopra | come sopra |

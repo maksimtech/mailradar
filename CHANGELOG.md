@@ -34,6 +34,11 @@ and `tests/test_version_contract.py` has been enforcing the real form all along.
   it is the only one that delivers the report. `tests/test_nis2_evidence.py` now finds every
   record type passed to `resolve()` in the package and every address written as a constant, and
   fails when the document does not name it.
+- **The NIS2 document says which commands reach the keyservers.** Its host table gave
+  `keys.openpgp.org` and `keyserver.ubuntu.com` to `check` and `discover` only; `batch`,
+  `report` and `send` run the same `analyze_domain`, which looks the domain's addresses up there.
+  `tests/test_nis2_evidence.py` now reads from `cli.py` which commands call `analyze_domain` or
+  `discover` and compares them with the "Quando" cell of the keyserver rows and of `1.1.1.1`.
 
 ### Security
 
