@@ -76,6 +76,14 @@ and `tests/test_version_contract.py` has been enforcing the real form all along.
   2026-12-07T16:54Z and its analyses of the published image since then have no finding at all; Trivy
   closed CVE-2026-124709 and CVE-2026-107494 at 2026-12-06T13:39Z. The gate run on the alerts of
   2026-12-08 is clean without them.
+- **The zlib entry is deleted: Debian fixed it in trixie.** CVE-2026-85091 (`gz_write()` after a
+  failed `write()`) was accepted as open in every Debian suite, with review on 2026-12-31.
+  DSA-6613-1 (2026-11-07) fixed it in trixie at 1:1.3.dfsg+really1.3.1-1+deb13u1, which the image
+  published for 2026.49 carries on amd64 and arm64 (measured with `dpkg` in the pulled image); Docker
+  Scout closed its alert on 2026-11-09. The gate did not list the entry as unused because Docker
+  Scout has no open alert at all, and an empty scanner is not read as a clean one. The perl and
+  sqlite entries stay: Debian still lists both as vulnerable in trixie (no-dsa), and Trivy still
+  reports sqlite and CVE-2026-9538 in perl.
 
 ## [2026.49] - 2026-12-07
 
