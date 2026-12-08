@@ -17,7 +17,7 @@ and `tests/test_version_contract.py` has been enforcing the real form all along.
 - **The Docker image installs the versions in `uv.lock`, with their hashes, as in apkradar
   (maksimtech/apkradar#178).** The Dockerfile installed mailradar with `pip install`, which
   resolved the ranges in `pyproject.toml` on the day of the build: the image published for 2026.49,
-  rebuilt from scratch on 2026-12-07, carried 9 of its 25 dependencies at another version than
+  rebuilt from scratch on 2026-12-07, carried 9 of its 24 dependencies at another version than
   `uv.lock`, which holds them under the 14-day rule (measured on 2026-12-08), among them
   cryptography 51.0.1, a major release the lock has not taken, for 50.0.2. The build now runs
   `uv export --frozen --no-dev --no-emit-project` and installs that list with
