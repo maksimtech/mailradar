@@ -55,6 +55,17 @@ and `tests/test_version_contract.py` has been enforcing the real form all along.
 
 ### Security
 
+- **CVE-2026-148636 is accepted: the Perl module it is about is not in the image.** Docker Scout
+  reported it on 2026-12-10 against Debian's `perl` 5.40.1-6+deb13u1; the flaw is in
+  CPAN::Meta::YAML, which ships in `perl-modules-5.40` and `libcpan-meta-yaml-perl`, and the image
+  has only `perl-base`. Measured in the `latest` image on amd64 and arm64 on 2026-12-11: neither
+  package is installed and no `CPAN/Meta/YAML.pm` exists. Debian marks it no-dsa for trixie.
+  Review by 2026-12-31, with the other base-image entries.
+- **glibc CVE-2026-84243 and CVE-2026-136270 needed no entry.** Docker Scout reported both on
+  2026-12-10 against libc6 2.41-12+deb13u5; Debian fixed them in 2.41-12+deb13u6 (DSA-6693-1), and
+  the `v2026.49` and `latest` images were rebuilt from scratch on 2026-12-11 by a dispatch of the
+  image workflow, and carry it on both architectures.
+
 - **The OpenSSL entries record Debian's fix (DSA-6682-1).** OpenSSL released 3.5.10 on 2026-12-01,
   and Debian shipped it to trixie-security on 2026-12-04 (3.5.10-1~deb13u1), fixing every OpenSSL
   issue accepted here. The six entries still said the release was scheduled and that Debian had no

@@ -68,6 +68,29 @@ scanner fell silent is the one direction this file must not drift in.
 """
 review_by = "2026-12-31"
 
+[[exception]]
+id = "CVE-2026-148636"
+source = "Docker Scout"
+where = "perl-base 5.40.1-6+deb13u1, python slim-trixie base image"
+why = """
+CPAN::Meta::YAML before 0.021 takes quadratic time to load a value with a long \
+run of whitespace (availability only). Docker Scout reported it on 2026-12-10 \
+(alert #164) against the *source* package `perl` 5.40.1-6+deb13u1. Debian lists \
+trixie as vulnerable and marks it no-dsa, "Minor issue" (security tracker, read \
+on 2026-12-11): no trixie update is planned.
+
+The vulnerable module is not in the image. CPAN/Meta/YAML.pm ships in \
+`perl-modules-5.40` and `libcpan-meta-yaml-perl` (Debian's file lists for \
+trixie); `perl-base`, Essential and the only Perl package here, has no CPAN \
+module at all. Measured in maksimtech/mailradar:latest (sha256:add0d7947191, \
+rebuilt from v2026.49 on 2026-12-11) on amd64 and arm64: `dpkg-query` finds \
+neither package, and no CPAN/Meta/YAML.pm exists anywhere in the file system. \
+mailradar runs no Perl. Accepted on that ground, not on waiting for Debian: \
+the code the CVE is about cannot run here. Reviewed with the other base-image \
+entries at the end of the year.
+"""
+review_by = "2026-12-31"
+
 # ─────────────────────────────────────────────────────────────────────────────
 # CodeQL `py/incomplete-url-substring-sanitization`, five alerts across two test
 # files. Read line by line on 2026-09-29 before being written down.
