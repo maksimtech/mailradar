@@ -14,6 +14,13 @@ and `tests/test_version_contract.py` has been enforcing the real form all along.
 
 ### Fixed
 
+- **Renovate moves the Scout binary's commit and tag with docker/scout-action, in the same pull
+  request.** The github-actions manager updates only the `uses: docker/scout-action@<sha> # vX.Y.Z`
+  line; the commit and tag that `.github/scripts/fetch_scout_binary.sh` is called with, one step
+  before it in `docker-scout.yml` and `docker.yml`, stayed at 1.29.0, and
+  `tests/test_scout_binary.py` failed the Actions pull request (#229, 2026-12-10, 1.29.0 to 1.30.0).
+  A regex manager in `.github/renovate.json` reads the call as the same dependency, from the same
+  GitHub tags, and a rule puts it in the "GitHub Actions" group (`tests/test_renovate_config.py`).
 - **The Docker image installs the versions in `uv.lock`, with their hashes, as in apkradar
   (maksimtech/apkradar#178).** The Dockerfile installed mailradar with `pip install`, which
   resolved the ranges in `pyproject.toml` on the day of the build: the image published for 2026.49,
