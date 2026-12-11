@@ -154,3 +154,52 @@ def test_pip_requirements_does_not_read_the_same_file_a_second_time():
     """Its default pattern matches requirements-build.txt too, and two managers on
     one file open every update twice, apart from each other (#170)."""
     assert config()["pip_requirements"] == {"enabled": False}
+
+
+SCOUT_PIN = re.compile(r"docker/scout-action@[0-9a-f]{40}\s+#\s*v\d+\.\d+\.\d+")
+
+
+def _scout_calls() -> list[tuple[str, str, str]]:
+    """(workflow, line, pin) for every line that fetches Scout's binary, with the
+    `uses: docker/scout-action@<sha> # vX.Y.Z` pin of its own file."""
+    calls = []
+    for workflow in sorted((ROOT / ".github" / "workflows").glob("*.y*ml")):
+        lines = workflow.read_text(encoding="utf-8").splitlines()
+        pins = [m.group(0) for line in lines if (m := SCOUT_PIN.search(line))]
+        calls += [(workflow.name, line, pins[0]) for line in lines if "fetch_scout_binary.sh" in line and pins]
+    return calls
+
+
+def _renovate_regex(pattern: str) -> re.Pattern:
+    """Renovate writes named groups as `(?<name>...)`; Python as `(?P<name>...)`."""
+    return re.compile(pattern.replace("(?<", "(?P<"))
+
+
+def test_the_scout_binary_follows_the_action_in_the_same_pull_request():
+    """The github-actions manager moves only the `uses: docker/scout-action@...`
+    line. The commit and tag that `.github/scripts/fetch_scout_binary.sh` is
+    called with, one step before it, stayed behind, and tests/test_scout_binary.py
+    failed the Actions pull request: #229, 2026-12-10, scout-action 1.29.0 to
+    1.30.0. A regex manager reads the call as the same dependency, and the rule
+    below puts it in the same group, so both lines move in one commit."""
+    calls = _scout_calls()
+    assert calls, "no workflow fetches Scout's binary"
+    managers = [
+        m for m in config().get("customManagers", [])
+        if m.get("customType") == "regex" and m.get("depNameTemplate") == "docker/scout-action"
+    ]
+    assert len(managers) == 1, managers
+    manager = managers[0]
+    assert manager["datasourceTemplate"] == "github-tags"
+    for workflow, line, pin in calls:
+        assert _matches(manager["managerFilePatterns"], f".github/workflows/{workflow}"), workflow
+        found = [m for p in manager["matchStrings"] if (m := _renovate_regex(p).search(line))]
+        assert found, f"{workflow}: {line.strip()}"
+        digest, version = found[0].group("currentDigest"), found[0].group("currentValue")
+        assert f"@{digest}" in pin and pin.endswith(version), (workflow, line.strip(), pin)
+    grouped = [
+        r for r in rules()
+        if r.get("matchManagers") == ["custom.regex"] and r.get("matchDepNames") == ["docker/scout-action"]
+    ]
+    actions = [r for r in rules() if r.get("matchManagers") == ["github-actions"]]
+    assert len(grouped) == 1 and grouped[0].get("groupName") == actions[0]["groupName"], grouped

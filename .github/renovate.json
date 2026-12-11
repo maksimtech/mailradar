@@ -19,6 +19,16 @@
     "schedule": ["at any time"],
     "labels": ["security"]
   },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The Scout binary fetched before docker/scout-action runs is the one of its pin (tests/test_scout_binary.py): the call moves with the action.",
+      "managerFilePatterns": ["/^\\.github/workflows/[^/]+\\.ya?ml$/"],
+      "matchStrings": ["fetch_scout_binary\\.sh (?<currentDigest>[0-9a-f]{40}) (?<currentValue>v\\d+\\.\\d+\\.\\d+)"],
+      "depNameTemplate": "docker/scout-action",
+      "datasourceTemplate": "github-tags"
+    }
+  ],
   "packageRules": [
     {
       "description": "Lower bounds in pyproject.toml are raised by hand; Renovate moves uv.lock within them.",
@@ -28,6 +38,12 @@
     {
       "description": "Every action in one pull request a week.",
       "matchManagers": ["github-actions"],
+      "groupName": "GitHub Actions"
+    },
+    {
+      "description": "The Scout call in the same pull request as the action it follows.",
+      "matchManagers": ["custom.regex"],
+      "matchDepNames": ["docker/scout-action"],
       "groupName": "GitHub Actions"
     },
     {
