@@ -36,7 +36,7 @@ jobs:
         # being built: a tag older than the script does not have it.
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash .github/scripts/fetch_scout_binary.sh e7e2a72bf1485d10a58f30696b6c513b261ce4fa v1.29.0
+        run: bash .github/scripts/fetch_scout_binary.sh b265cd48f8a1451d2680815b3e8dc4ed65ee16e7 v1.30.0
       # The version is a step output, a git ref and an image tag. It arrives through
       # env:, where it stays a string, is refused unless it is a release tag, and is
       # decided before the Docker Hub login, so a refused value never meets the
@@ -103,7 +103,7 @@ jobs:
           # that layer and shipped openssl 3.5.9 three days after DSA-6682-1.
           no-cache: true
       - name: Docker Scout CVE scan
-        uses: docker/scout-action@e7e2a72bf1485d10a58f30696b6c513b261ce4fa # v1.29.0
+        uses: docker/scout-action@b265cd48f8a1451d2680815b3e8dc4ed65ee16e7 # v1.30.0
         with:
           command: cves
           image: maksimtech/mailradar:${{ github.event_name == 'schedule' && 'latest' || steps.version.outputs.VERSION }}
@@ -111,7 +111,7 @@ jobs:
           exit-code: false
           sarif-file: scout-results.sarif
       - name: Upload Scout SARIF
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         if: always()
         with:
           sarif_file: scout-results.sarif
