@@ -466,8 +466,8 @@ def _print_law_check(law, out=None) -> None:
         if status.error:
             out.print(f"[dim]  {_s(status.error)}[/dim]")
     for provision, previous in law.changed.items():
-        out.print(f"[yellow]⚠️  Il testo di {_s(provision)} è cambiato dall'ultimo audit[/yellow]")
-        out.print(f"[dim]   precedente: {_s(previous)}[/dim]")
+        out.print(f"[yellow]⚠️  The text of {_s(provision)} has changed since the last audit[/yellow]")
+        out.print(f"[dim]   previous: {_s(previous)}[/dim]")
     for note in law.notes:
         out.print(f"[yellow]⚠️  {_s(note)}[/yellow]")
 

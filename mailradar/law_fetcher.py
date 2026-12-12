@@ -71,7 +71,7 @@ GDPR = Act("GDPR", "32016R0679")
 EPRIVACY = Act(
     "ePrivacy dir. 2002/58/CE",
     "02002L0058-20091219",
-    "testo consolidato al 19.12.2009",
+    "consolidated text as of 19.12.2009",
 )
 NIS2 = Act("NIS2 dir. 2022/2555", "32022L2555")
 # The directive binds the Member States; in Italy the duties of essential and important entities are in
@@ -79,7 +79,7 @@ NIS2 = Act("NIS2 dir. 2022/2555", "32022L2555")
 DLGS_138_2024 = Act(
     "D.Lgs. 138/2024",
     "urn:nir:stato:decreto.legislativo:2024-09-04;138",
-    "testo vigente",
+    "text in force",
     source="Normattiva",
 )
 DIGITAL_CONTENT = Act("Contenuti digitali dir. 2019/770", "32019L0770")
@@ -87,7 +87,7 @@ DIGITAL_CONTENT = Act("Contenuti digitali dir. 2019/770", "32019L0770")
 CONSUMER_CODE = Act(
     "Codice del Consumo D.Lgs. 206/2005",
     "urn:nir:stato:decreto.legislativo:2005-09-06;206",
-    "testo vigente",
+    "text in force",
     source="Normattiva",
 )
 

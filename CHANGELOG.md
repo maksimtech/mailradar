@@ -14,6 +14,14 @@ and `tests/test_version_contract.py` has been enforcing the real form all along.
 
 ### Fixed
 
+- **The legal section of the report is all in English (#232).** The notes on the acts read from
+  their consolidated text ("testo consolidato al 19.12.2009", "testo vigente") and the warning that
+  a cited provision changed since the last audit ("Il testo di … è cambiato dall'ultimo audit",
+  "precedente:") were Italian in an English report, and the change warning is the line that
+  matters most. They now read "consolidated text as of 19.12.2009", "text in force" and "The text
+  of … has changed since the last audit", "previous:". Act names stay as published ("D.Lgs.
+  138/2024", "Codice del Consumo"): they are titles (`tests/test_law_output_in_english.py`).
+
 - **Renovate moves the Scout binary's commit and tag with docker/scout-action, in the same pull
   request.** The github-actions manager updates only the `uses: docker/scout-action@<sha> # vX.Y.Z`
   line; the commit and tag that `.github/scripts/fetch_scout_binary.sh` is called with, one step
