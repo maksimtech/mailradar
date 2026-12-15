@@ -105,31 +105,52 @@ def dns_types_asked() -> set[str]:
     """
     found: set[str] = set()
     for path in sorted(PACKAGE.rglob("*.py")):
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        loops: dict[str, set[str]] = {}
-        for node in ast.walk(tree):
-            if (
-                isinstance(node, ast.For)
-                and isinstance(node.target, ast.Name)
-                and isinstance(node.iter, ast.Tuple)
-                and all(isinstance(e, ast.Constant) and isinstance(e.value, str) for e in node.iter.elts)
-            ):
-                loops.setdefault(node.target.id, set()).update(e.value for e in node.iter.elts)
-        for node in ast.walk(tree):
-            if not (
-                isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Attribute)
-                and node.func.attr == "resolve"
-                and len(node.args) >= 2
-            ):
-                continue
-            rdtype = node.args[1]
-            if isinstance(rdtype, ast.Constant) and isinstance(rdtype.value, str):
-                found.add(rdtype.value)
-            elif isinstance(rdtype, ast.Name) and rdtype.id in loops:
-                found.update(loops[rdtype.id])
-            else:
-                raise AssertionError(f"{path.name}:{node.lineno}: cannot read the record type of {ast.unparse(node)}")
+        found |= dns_types_in(ast.parse(path.read_text(encoding="utf-8")), path.name)
+    return found
+
+
+# The name mutmut gives the n-th mutant of a function it copies into mutants/.
+# The original keeps its code under `x_<name>__mutmut_orig`, which is read.
+MUTMUT_VARIANT = re.compile(r"__mutmut_\d+$")
+
+
+def dns_types_in(tree: ast.AST, name: str) -> set[str]:
+    """The record types one parsed module asks for; see dns_types_asked."""
+    variants = {
+        id(inner)
+        for node in ast.walk(tree)
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and MUTMUT_VARIANT.search(node.name)
+        for inner in ast.walk(node)
+    }
+    found: set[str] = set()
+    loops: dict[str, set[str]] = {}
+    for node in ast.walk(tree):
+        if id(node) in variants:
+            continue
+        if (
+            isinstance(node, ast.For)
+            and isinstance(node.target, ast.Name)
+            and isinstance(node.iter, ast.Tuple)
+            and all(isinstance(e, ast.Constant) and isinstance(e.value, str) for e in node.iter.elts)
+        ):
+            loops.setdefault(node.target.id, set()).update(e.value for e in node.iter.elts)
+    for node in ast.walk(tree):
+        if id(node) in variants:
+            continue
+        if not (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "resolve"
+            and len(node.args) >= 2
+        ):
+            continue
+        rdtype = node.args[1]
+        if isinstance(rdtype, ast.Constant) and isinstance(rdtype.value, str):
+            found.add(rdtype.value)
+        elif isinstance(rdtype, ast.Name) and rdtype.id in loops:
+            found.update(loops[rdtype.id])
+        else:
+            raise AssertionError(f"{name}:{node.lineno}: cannot read the record type of {ast.unparse(node)}")
     return found
 
 
@@ -208,6 +229,31 @@ def test_every_dns_record_type_asked_is_named(doc):
     text = prose(doc)
     missing = sorted(t for t in types - DNS_TYPES_NAMED_BY_PURPOSE if not re.search(rf"\b{t}\b", text))
     assert not missing, f"docs/nis2-compliance.md does not name the DNS queries of type {missing}"
+
+
+def test_the_record_type_rule_reads_past_mutmut_variants():
+    """mutmut writes every mutant of a function next to the original, in
+    mutants/, and runs this suite there. A variant that asks resolve(domain, None)
+    is not a query the code makes, and reading it as one stopped the mutation run
+    of 2026-12-12 before a single mutant was tried."""
+    tree = ast.parse(
+        "def x_exists__mutmut_orig(domain):\n"
+        "    dns.resolver.resolve(domain, 'A')\n"
+        "def x_exists__mutmut_1(domain):\n"
+        "    dns.resolver.resolve(domain, None)\n"
+        "def x_exists__mutmut_2(domain):\n"
+        "    for kind in ('XXAXX',):\n"
+        "        dns.resolver.resolve(domain, kind)\n"
+    )
+    assert dns_types_in(tree, "checker.py") == {"A"}
+
+
+def test_the_record_type_rule_still_fails_on_a_type_it_cannot_read():
+    """Skipping mutmut's variants must not skip the code: an unreadable type in
+    an ordinary function is still a query the document might be missing."""
+    tree = ast.parse("def lookup(domain, kind):\n    dns.resolver.resolve(domain, kind)\n")
+    with pytest.raises(AssertionError, match="cannot read the record type"):
+        dns_types_in(tree, "checker.py")
 
 
 def commands_calling(*names: str) -> set[str]:
