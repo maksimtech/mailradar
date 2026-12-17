@@ -91,6 +91,96 @@ entries at the end of the year.
 """
 review_by = "2026-12-31"
 
+[[exception]]
+id = "CVE-2026-151128"
+source = "Docker Scout"
+where = "perl-base 5.40.1-6+deb13u1, python slim-trixie base image"
+why = """
+Module::Load before 0.40 builds a Perl statement from the names passed to \
+load_remote and autoload_remote and runs it with a string eval, so a chosen \
+name runs as code. Docker Scout reported it on 2026-12-17 (alert #169) \
+against the *source* package `perl` 5.40.1-6+deb13u1. Debian lists trixie as \
+vulnerable with no fix in any suite, forky and sid included (security tracker, \
+read on 2026-12-17; Debian bug 1157740).
+
+The vulnerable module is not in the image. Module/Load.pm ships in \
+`perl-modules-5.40` (Debian's file list for trixie); `perl-base`, Essential \
+and the only Perl package here, does not carry it. Measured in \
+maksimtech/mailradar:latest (sha256:239bb21fe5c5, rebuilt from v2026.49 on 2026-12-17) on amd64 \
+and arm64: `dpkg-query` does not find `perl-modules-5.40`, and no \
+Module/Load.pm exists anywhere in the file system. mailradar runs no Perl. \
+Accepted on that ground, not on waiting for Debian: the code the CVE is about \
+cannot run here. Reviewed with the other base-image entries at the end of the \
+year.
+"""
+review_by = "2026-12-31"
+
+[[exception]]
+id = "CVE-2026-151129"
+source = "Docker Scout"
+where = "perl-base 5.40.1-6+deb13u1, python slim-trixie base image"
+why = """
+Module::Load from 0.22 before 0.40 turns a module name with repeated leading \
+separators into an absolute path and loads that file outside @INC (an \
+incomplete fix of CVE-2011-10043). Docker Scout reported it on 2026-12-17 \
+(alert #168) against the *source* package `perl` 5.40.1-6+deb13u1. \
+Debian lists trixie as vulnerable with no fix in any suite (security tracker, \
+read on 2026-12-17).
+
+The same module as CVE-2026-151128 above, and the same ground: Module/Load.pm \
+ships in `perl-modules-5.40`, which is not installed in maksimtech/mailradar:latest \
+(sha256:239bb21fe5c5) on either architecture, and no Module/Load.pm exists in the file \
+system. mailradar runs no Perl. Reviewed with the other base-image entries at the \
+end of the year.
+"""
+review_by = "2026-12-31"
+
+[[exception]]
+id = "CVE-2026-91094"
+source = "Trivy"
+where = "dpkg 1.22.22, python slim-trixie base image"
+why = """
+A directory traversal when unpacking a 3.0 (quilt) source package: a \
+packaging tarball with attacker-controlled symlinks in the quilt database \
+(.pc), together with patches that fail to apply, lets the backup-restore code \
+change or remove the files the symlinks point to. Trivy reported it on \
+2026-12-17 (alert #165) against the binary package `dpkg` 1.22.22. \
+Debian marks it no-dsa for trixie, "Minor issue" (security tracker, read on \
+2026-12-17): no trixie update is planned.
+
+The code that unpacks source packages is not in the image. It is \
+`dpkg-source`, in `dpkg-dev`, with Dpkg/Source/Quilt.pm in `libdpkg-perl` \
+(Debian's file lists for trixie); the `dpkg` package here installs and removes \
+binary packages and never unpacks a source one. Measured in \
+maksimtech/mailradar:latest (sha256:239bb21fe5c5) on amd64 and arm64: neither `dpkg-dev` nor \
+`libdpkg-perl` is installed, and no dpkg-source or Dpkg/Source/Quilt.pm exists \
+in the file system. Accepted on that ground, not on waiting for Debian. \
+Reviewed with the other base-image entries at the end of the year.
+"""
+review_by = "2026-12-31"
+
+[[exception]]
+id = "CVE-2026-119586"
+source = "Trivy"
+where = "sqlite3 3.46.1-7+deb13u2 (libsqlite3-0), python slim-trixie base image"
+why = """
+The SQLite command-line shell's .recover command copies dot-commands planted \
+in a crafted database's schema into its output verbatim, so piping that output \
+back into the shell runs them, `.shell` and `.system` included. Trivy reported \
+it on 2026-12-17 (alert #166) against `libsqlite3-0` 3.46.1-7+deb13u2. \
+Debian marks it no-dsa for trixie, "Minor issue" (security tracker, read on \
+2026-12-17): no trixie update is planned.
+
+The flaw is in the shell, not in the library. The shell is /usr/bin/sqlite3, \
+in the `sqlite3` package (Debian's file list for trixie); the image has only \
+`libsqlite3-0`, a dependency of util-linux (liblastlog2-2) and of Python's own \
+sqlite3 module. Measured in maksimtech/mailradar:latest (sha256:239bb21fe5c5) on amd64 and \
+arm64: `sqlite3` is not installed and no sqlite3 executable exists in the file \
+system. Accepted on that ground, not on waiting for Debian. Reviewed with the \
+other base-image entries at the end of the year.
+"""
+review_by = "2026-12-31"
+
 # ─────────────────────────────────────────────────────────────────────────────
 # CodeQL `py/incomplete-url-substring-sanitization`, five alerts across two test
 # files. Read line by line on 2026-09-29 before being written down.
