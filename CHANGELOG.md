@@ -70,6 +70,18 @@ and `tests/test_version_contract.py` has been enforcing the real form all along.
 
 ### Security
 
+- **Four base-image alerts of 2026-12-17 are accepted: the code they are about is not in the
+  image.** CVE-2026-151128 and CVE-2026-151129 are in Perl's Module::Load, which ships in
+  `perl-modules-5.40`; the image has only `perl-base`. CVE-2026-91094 is in `dpkg-source`
+  (`dpkg-dev`, `libdpkg-perl`), which unpacks source packages; the image has only `dpkg`.
+  CVE-2026-119586 is in the SQLite shell (`sqlite3`); the image has only `libsqlite3-0`. Measured
+  in the `latest` image, rebuilt from v2026.49 on 2026-12-17, on amd64 and arm64: none of those
+  packages is installed and none of the vulnerable files exists. Debian has no fix for any of
+  them in trixie. Review by 2026-12-31, with the other base-image entries.
+- **shadow CVE-2026-150246 needed no entry.** Docker Scout reported it on 2026-12-17 against
+  Debian's `shadow` 1:4.17.4-2+deb13u1; Debian fixed it in 1:4.17.5-0+deb13u1 (DSA-6714-1),
+  and the `v2026.49` and `latest` images were rebuilt from scratch the same day by a dispatch of
+  the image workflow, and carry it on both architectures.
 - **CVE-2026-148636 is accepted: the Perl module it is about is not in the image.** Docker Scout
   reported it on 2026-12-10 against Debian's `perl` 5.40.1-6+deb13u1; the flaw is in
   CPAN::Meta::YAML, which ships in `perl-modules-5.40` and `libcpan-meta-yaml-perl`, and the image
