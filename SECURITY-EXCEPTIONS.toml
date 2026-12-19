@@ -569,3 +569,57 @@ checked on 2026-11-02). Accepted on that ground, not on waiting for \
 Debian: the review date is when to look for a base image with a fixed sqlite3.
 """
 review_by = "2026-12-31"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# sqlite3, from 2026-12-19: two FTS5 overflows Debian has not fixed or triaged
+# anywhere. Unlike the entries above, the library is the vulnerable part and
+# it is installed: these rest on nothing in the image reaching FTS5.
+# ─────────────────────────────────────────────────────────────────────────────
+
+[[exception]]
+id = "CVE-2026-154739"
+source = "Trivy"
+where = "sqlite3 3.46.1-7+deb13u2 (libsqlite3-0), python slim-trixie base image"
+why = """
+SQLite through 3.55.0: an FTS5 heap buffer overflow in fts5ExprNearIsMatch(), \
+reached by a NEAR query on an FTS5 table built with pgsz=65536 by someone who can \
+run SQL (Trivy, 2026-12-19). Debian lists it as vulnerable in every suite, sid's \
+3.55.0-1 included, with no fix and no triage yet (security tracker and bug 1158108, \
+read on 2026-12-19).
+
+Measured in the `latest` image (v2026.49, sha256:239bb21fe5c5) on amd64 and arm64, \
+five files load libsqlite3.so.0. Python's _sqlite3 module: nothing in site-packages \
+or in mailradar imports sqlite3. liblastlog2, a login-records library: nothing logs \
+in to the container. libsqlite3 itself. gpg and keyboxd: sender.py runs gpg with a \
+throwaway --homedir and --trust-model always, so there is no TOFU database, and a \
+fresh home keeps keys in pubring.kbx without keyboxd (measured in the image on \
+amd64: no common.conf, no pubring.db); keyboxd's own SQL holds no FTS5, MATCH or \
+NEAR either. No database ships in the image. Accepted on that ground: the vulnerable \
+code is present and not reached. The review date is when to look for a fixed \
+sqlite3.
+"""
+review_by = "2026-12-31"
+
+[[exception]]
+id = "CVE-2026-154740"
+source = "Trivy"
+where = "sqlite3 3.46.1-7+deb13u2 (libsqlite3-0), python slim-trixie base image"
+why = """
+SQLite through 3.55.0: an FTS5 heap buffer overflow in fts5MergePrefixLists(), \
+reached by a prefix MATCH query on a crafted FTS5 index, from SQL the attacker runs \
+or a database file they supply (Trivy, 2026-12-19). Debian lists it as vulnerable in \
+every suite, sid's 3.55.0-1 included, with no fix and no triage yet (security \
+tracker and bug 1158108, read on 2026-12-19).
+
+Measured in the `latest` image (v2026.49, sha256:239bb21fe5c5) on amd64 and arm64, \
+five files load libsqlite3.so.0. Python's _sqlite3 module: nothing in site-packages \
+or in mailradar imports sqlite3. liblastlog2, a login-records library: nothing logs \
+in to the container. libsqlite3 itself. gpg and keyboxd: sender.py runs gpg with a \
+throwaway --homedir and --trust-model always, so there is no TOFU database, and a \
+fresh home keeps keys in pubring.kbx without keyboxd (measured in the image on \
+amd64: no common.conf, no pubring.db); keyboxd's own SQL holds no FTS5, MATCH or \
+NEAR either. No database ships in the image. Accepted on that ground: the vulnerable \
+code is present and not reached. The review date is when to look for a fixed \
+sqlite3.
+"""
+review_by = "2026-12-31"

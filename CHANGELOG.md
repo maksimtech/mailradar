@@ -70,6 +70,15 @@ and `tests/test_version_contract.py` has been enforcing the real form all along.
 
 ### Security
 
+- **Two SQLite FTS5 alerts of 2026-12-19 are accepted: nothing in the image reaches FTS5.**
+  CVE-2026-154739 and CVE-2026-154740 are heap overflows in SQLite's full-text search, and Debian
+  has no fix in any suite. Unlike the base-image entries of 2026-12-17, the vulnerable library is
+  installed. Measured in the `latest` image on amd64 and arm64, it is loaded by Python's `sqlite3`
+  module, which nothing imports, by `liblastlog2`, and by GnuPG, which mailradar runs with a
+  throwaway home and `--trust-model always`: no keyboxd, no TOFU database, and no FTS5 query in
+  either. Trivy reports both; Docker Scout reported them on two other Radars that morning and
+  stopped that evening, so only Trivy's are recorded. Review by 2026-12-31, with the other sqlite
+  entries.
 - **Four base-image alerts of 2026-12-17 are accepted: the code they are about is not in the
   image.** CVE-2026-151128 and CVE-2026-151129 are in Perl's Module::Load, which ships in
   `perl-modules-5.40`; the image has only `perl-base`. CVE-2026-91094 is in `dpkg-source`
