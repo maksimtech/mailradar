@@ -70,6 +70,10 @@ and `tests/test_version_contract.py` has been enforcing the real form all along.
 
 ### Security
 
+- **glibc CVE-2026-146838 is accepted: no locale in the image uses CP1255 or CP1258.** Trivy reported
+  it on 2026-12-23 against libc6 and libc-bin 2.41-12+deb13u6. The flaw needs one of those locales to
+  be selected, and the image has only C, C.utf8 and POSIX. Debian has no fix in trixie. Review by
+  2027-03-31.
 - **The accepted findings due on 2026-12-31 were reviewed one by one: 23 renewed, 3 deleted.** Each
   Debian finding was read again in the security tracker and measured in the `latest` image of
   2026-12-21, on amd64 and arm64; the CodeQL ones were read again on `main`. Debian has fixed none of
