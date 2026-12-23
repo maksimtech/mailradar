@@ -530,16 +530,18 @@ review_by = "2027-06-30"
 #   CVE-2026-57062   gpgsm, CMS parsing: not in the image, no file named gpgsm.
 #   CVE-2026-105712  gpgtar, archive extraction: not in the image, no file named gpgtar.
 #   CVE-2025-68972   gpg, verifying a signed message with a form feed at the end of a
-#                    line: mailradar verifies nothing. It signs, and what it signs has
-#                    no form feed: with one in every text field of a report, the
-#                    letter came out with none (reporter.py writes a control
-#                    character out as its hexadecimal code).
+#                    line: mailradar verifies nothing. It signs, and a hostile
+#                    domain's form feed does not reach what it signs: with one in the
+#                    DMARC, SPF, DKIM and BIMI answers, the text given to
+#                    gpg --clearsign had none (reporter.py writes a control character
+#                    out as its hexadecimal code).
 #   CVE-2022-3219    gpg, time spent on a small compressed key with thousands of
 #                    signatures: this one is in gpg --import, which mailradar runs.
-#                    gpg 2.4.7 refused the compressed form ("Unexpected error") at
-#                    1000 signatures, and on amd64 at 20000 and 60000 too, and `send`
-#                    answered "gpg-failed". Uncompressed, 5000 signatures are 2.3 MB
-#                    and took 0.6 s on amd64. sender.py stops gpg after 30 seconds.
+#                    gpg 2.4.7 here refuses every compressed key ("Unexpected error"),
+#                    a good one with no added signature too, so `send` answers
+#                    "gpg-failed" and the small key costs nothing. Uncompressed, 5000
+#                    added signatures are 2.3 MB and took 0.6 s on amd64. sender.py
+#                    stops gpg after 30 seconds.
 #
 # Measured in the image on amd64 and arm64, with main's gpg.py and sender.py, a local
 # keyserver and no network: an ordinary key, a public key followed by a secret one, and
