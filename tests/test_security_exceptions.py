@@ -29,6 +29,7 @@ from __future__ import annotations
 import datetime as dt
 import importlib.util
 import pathlib
+import re
 import sys
 
 import pytest
@@ -374,3 +375,41 @@ def test_the_verdict_explains_itself():
 
 def test_a_clean_verdict_says_so():
     assert "ok" in Verdict([], [], []).describe().lower()
+
+
+def _real_entries():
+    root = pathlib.Path(__file__).resolve().parent.parent
+    return load_exceptions(root / "SECURITY-EXCEPTIONS.toml")
+
+
+SQLITE_OF_2026_11_02 = ["CVE-2026-119373", "CVE-2026-119374", "CVE-2026-119379"]
+
+
+def test_docker_scout_reporting_the_sqlite_cves_again_fails_the_build():
+    """Docker Scout closed its alerts for these three on 2026-11-09 and its entries
+    were deleted on 2026-12-23; Trivy's entries stay, for the same package and
+    version (sqlite3 3.46.1-7+deb13u2). An entry names its scanner, so if Scout
+    reports them again the Trivy entries do not excuse it and the build goes red:
+    someone has to look at what Scout sees before it is accepted."""
+    scout = [alert(n, cve, tool="Docker Scout") for n, cve in enumerate(SQLITE_OF_2026_11_02, 1)]
+    trivy = [alert(n, cve, tool="Trivy") for n, cve in enumerate(SQLITE_OF_2026_11_02, 10)]
+
+    verdict = review(scout + trivy, _real_entries(), today=TODAY)
+
+    assert sorted(a["rule"]["id"] for a in verdict.unexplained) == SQLITE_OF_2026_11_02
+    assert all(a["tool"]["name"] == "Docker Scout" for a in verdict.unexplained)
+
+
+# `no-dsa` is Debian's "too minor for a security advisory", and the fix can still
+# come with a point release (the tracker's `next_point_update`); only `ignored`
+# rules it out. A reason that reads no-dsa as "never" is wrong on its face and
+# would also be the wrong ground to accept a finding on.
+NO_DSA_READ_AS_NEVER = re.compile(
+    r"no trixie update (?:is planned|will come)|will not issue an update", re.IGNORECASE
+)
+
+
+def test_no_reason_reads_no_dsa_as_never():
+    wrong = [entry.id for entry in _real_entries()
+             if NO_DSA_READ_AS_NEVER.search(" ".join(entry.why.split()))]
+    assert wrong == []

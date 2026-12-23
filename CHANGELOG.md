@@ -70,6 +70,22 @@ and `tests/test_version_contract.py` has been enforcing the real form all along.
 
 ### Security
 
+- **The accepted findings due on 2026-12-31 were reviewed one by one: 23 renewed, 3 deleted.** Each
+  Debian finding was read again in the security tracker and measured in the `latest` image of
+  2026-12-21, on amd64 and arm64; the CodeQL ones were read again on `main`. Debian has fixed none of
+  them in trixie yet.
+  - Deleted: Docker Scout's copies of CVE-2026-119373, CVE-2026-119374 and CVE-2026-119379. Scout
+    closed those alerts on 2026-11-09, and Trivy's entries cover the same library.
+  - GnuPG: `send` gives gpg a key a stranger may have published, so each of the five flaws Debian
+    lists as open was checked with hostile keys. CVE-2026-24882 is in `tpm2daemon`, which is not in
+    the image; before, the reason was only that mailradar never uses a TPM.
+  - Corrected: `mount` is setuid root, so "mailradar never mounts anything" was not a reason;
+    `/etc/fstab` has no entry and the user cannot write it. The two gcc findings are in the
+    libstdc++ runtime, not in the compiler. CVE-2026-9538 is in Perl's Archive::Tar, which is not in
+    the image. Debian's no-dsa is no longer read as "never".
+  - The next reviews: 2027-02-28 for util-linux, dpkg and GnuPG, whose fixes Debian has marked for
+    the next point release; 2027-03-31 for code that is present and not reached; 2027-06-30 for code
+    that is not in the image (`tests/test_security_exceptions.py`).
 - **Two SQLite FTS5 alerts of 2026-12-19 are accepted: nothing in the image reaches FTS5.**
   CVE-2026-154739 and CVE-2026-154740 are heap overflows in SQLite's full-text search, and Debian
   has no fix in any suite. Unlike the base-image entries of 2026-12-17, the vulnerable library is
@@ -77,8 +93,8 @@ and `tests/test_version_contract.py` has been enforcing the real form all along.
   module, which nothing imports, by `liblastlog2`, and by GnuPG, which mailradar runs with a
   throwaway home and `--trust-model always`: no keyboxd, no TOFU database, and no FTS5 query in
   either. Trivy reports both; Docker Scout reported them on two other Radars that morning and
-  stopped that evening, so only Trivy's are recorded. Review by 2026-12-31, with the other sqlite
-  entries.
+  stopped that evening, so only Trivy's are recorded. Reviewed on 2026-12-23: still not reached; next
+  review by 2027-03-31, with the other sqlite entries.
 - **Four base-image alerts of 2026-12-17 are accepted: the code they are about is not in the
   image.** CVE-2026-151128 and CVE-2026-151129 are in Perl's Module::Load, which ships in
   `perl-modules-5.40`; the image has only `perl-base`. CVE-2026-91094 is in `dpkg-source`
@@ -86,7 +102,8 @@ and `tests/test_version_contract.py` has been enforcing the real form all along.
   CVE-2026-119586 is in the SQLite shell (`sqlite3`); the image has only `libsqlite3-0`. Measured
   in the `latest` image, rebuilt from v2026.49 on 2026-12-17, on amd64 and arm64: none of those
   packages is installed and none of the vulnerable files exists. Debian has no fix for any of
-  them in trixie. Review by 2026-12-31, with the other base-image entries.
+  them in trixie. Reviewed on 2026-12-23: still absent; next review by 2027-06-30, and by 2027-02-28
+  for CVE-2026-91094, whose fix Debian has marked for the next point release.
 - **shadow CVE-2026-150246 needed no entry.** Docker Scout reported it on 2026-12-17 against
   Debian's `shadow` 1:4.17.4-2+deb13u1; Debian fixed it in 1:4.17.5-0+deb13u1 (DSA-6714-1),
   and the `v2026.49` and `latest` images were rebuilt from scratch the same day by a dispatch of
@@ -95,8 +112,8 @@ and `tests/test_version_contract.py` has been enforcing the real form all along.
   reported it on 2026-12-10 against Debian's `perl` 5.40.1-6+deb13u1; the flaw is in
   CPAN::Meta::YAML, which ships in `perl-modules-5.40` and `libcpan-meta-yaml-perl`, and the image
   has only `perl-base`. Measured in the `latest` image on amd64 and arm64 on 2026-12-11: neither
-  package is installed and no `CPAN/Meta/YAML.pm` exists. Debian marks it no-dsa for trixie.
-  Review by 2026-12-31, with the other base-image entries.
+  package is installed and no `CPAN/Meta/YAML.pm` exists. Reviewed on 2026-12-23: still absent; next
+  review by 2027-06-30.
 - **glibc CVE-2026-84243 and CVE-2026-136270 needed no entry.** Docker Scout reported both on
   2026-12-10 against libc6 2.41-12+deb13u5; Debian fixed them in 2.41-12+deb13u6 (DSA-6693-1), and
   the `v2026.49` and `latest` images were rebuilt from scratch on 2026-12-11 by a dispatch of the
