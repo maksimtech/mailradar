@@ -574,7 +574,7 @@ review_by = "2027-06-30"
 #                    line: mailradar verifies nothing. It signs, and a hostile
 #                    domain's form feed does not reach what it signs: with one in the
 #                    DMARC, SPF, DKIM and BIMI answers, the text given to
-#                    gpg --clearsign had none (reporter.py writes a control character
+#                    gpg --clearsign had none (reporter.py writes a form feed
 #                    out as its hexadecimal code).
 #   CVE-2022-3219    gpg, time spent on a small compressed key with thousands of
 #                    signatures: this one is in gpg --import, which mailradar runs.
