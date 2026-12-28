@@ -4,14 +4,17 @@ MailRadar — Email sender with optional GPG encryption.
 
 import contextlib
 import getpass
+import os
 import smtplib
 import ssl
 import subprocess
+import sys
 import tempfile
 from dataclasses import dataclass
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.utils import formataddr, formatdate, make_msgid
+from pathlib import Path
 from urllib.parse import urlsplit
 
 # Seconds before a silent SMTP server is given up on: without it `send` could
@@ -84,6 +87,24 @@ def unconfirmed_key(gpg_result, fingerprint: str | None) -> str:
     return reason
 
 
+def _executable(name: str) -> str:
+    return f"{name}.exe" if sys.platform == "win32" else name
+
+
+def _gpg_program() -> str:
+    """The full path of gpg, from the folders PATH names in full; FileNotFoundError when none has it.
+
+    An entry of PATH that is empty or relative is passed over: it names a
+    different folder each time the current one changes. shutil.which is not
+    used because on Windows it adds the current folder to those of PATH.
+    """
+    for folder in os.get_exec_path():
+        program = Path(folder, _executable("gpg"))
+        if program.is_absolute() and program.is_file() and os.access(program, os.X_OK):
+            return str(program)
+    raise FileNotFoundError("gpg is in none of the folders PATH names in full")
+
+
 def _encrypt_with_gpg(
     text: str,
     recipient_email: str,
@@ -102,7 +123,8 @@ def _encrypt_with_gpg(
             # Local keys only. gpg's default `auto-key-locate local,wkd` looked
             # an unusable key's address up through WKD (openpgpkey.<domain>),
             # which started a dirmngr that outlived the throwaway homedir
-            base = ["gpg", "--batch", "--yes", "--auto-key-locate", "clear,local", "--no-auto-key-retrieve"]
+            gpg = _gpg_program()
+            base = [gpg, "--batch", "--yes", "--auto-key-locate", "clear,local", "--no-auto-key-retrieve"]
             if not public_key:
                 return _gpg_encrypt(base, text, recipient_email)
             base += ["--homedir", homedir]
@@ -119,7 +141,7 @@ def _encrypt_with_gpg(
             finally:
                 # Whatever gpg started for this homedir (gpg-agent, dirmngr)
                 # goes with it
-                _stop_gpg_daemons(homedir)
+                _stop_gpg_daemons(gpg, homedir)
     except (subprocess.TimeoutExpired, FileNotFoundError):
         return None
 
@@ -142,10 +164,12 @@ def _gpg_encrypt(base: list[str], text: str, recipient: str) -> str | None:
     return None
 
 
-def _stop_gpg_daemons(homedir: str) -> None:
-    """`gpgconf --kill all` for `homedir`; a gpgconf that is missing or hangs changes nothing."""
+def _stop_gpg_daemons(gpg: str, homedir: str) -> None:
+    """`gpgconf --kill all` for `homedir`, with the gpgconf beside `gpg`; one that is missing or hangs
+    changes nothing."""
+    gpgconf = str(Path(gpg).with_name(_executable("gpgconf")))
     with contextlib.suppress(OSError, subprocess.SubprocessError):
-        subprocess.run(["gpgconf", "--homedir", homedir, "--kill", "all"], capture_output=True, timeout=30)
+        subprocess.run([gpgconf, "--homedir", homedir, "--kill", "all"], capture_output=True, timeout=30)
 
 def _sign_with_gpg(text: str, sender_email: str, passphrase: str | None = None) -> str | None:
     """Sign text with sender's GPG private key; the passphrase is asked here when not given.
@@ -157,7 +181,7 @@ def _sign_with_gpg(text: str, sender_email: str, passphrase: str | None = None) 
         if passphrase is None:
             passphrase = getpass.getpass(f"GPG passphrase for {sender_email}: ")
         cmd = [
-            "gpg",
+            _gpg_program(),
             "--batch",
             "--yes",
             "--armor",
