@@ -12,8 +12,12 @@ and `tests/test_version_contract.py` has been enforcing the real form all along.
 
 ## [Unreleased]
 
+## [2026.49.1] - 2026-12-29
+
 ### Fixed
 
+- **Eight packages in the image are older than in the last 2026.49 image, because they now follow `uv.lock`.**
+  Among them cryptography goes from 51.0.1 to 50.0.2; the PyPI package is not affected.
 - **The legal section of the report is all in English (#232).** The notes on the acts read from
   their consolidated text ("testo consolidato al 19.12.2009", "testo vigente") and the warning that
   a cited provision changed since the last audit ("Il testo di … è cambiato dall'ultimo audit",
@@ -50,8 +54,8 @@ and `tests/test_version_contract.py` has been enforcing the real form all along.
   Every image this workflow publishes is now built with `no-cache: true`, no `cache-from` and a
   fresh pull of the base image, and `tests/test_docker.py` fails if one is not. The `v2026.49` and
   `latest` images were rebuilt from scratch the same day by a dispatch of the workflow, and carry
-  openssl 3.5.10-1~deb13u1 (measured with `dpkg`). There is no 2026.49.1: nothing the package
-  ships changed, and the PyPI package uses the system's OpenSSL, not the image's.
+  openssl 3.5.10-1~deb13u1 (measured with `dpkg`). The version stayed 2026.49: nothing the
+  package ships had changed, and the PyPI package uses the system's OpenSSL, not the image's.
 - **The NIS2 document names every DNS query and every host MailRadar contacts.**
   `docs/nis2-compliance.md` listed the record types MailRadar asks for without TLSA, which the
   DANE check (#181) asks for each MX with the AD flag, and without SOA, which `discover` asks
@@ -70,6 +74,8 @@ and `tests/test_version_contract.py` has been enforcing the real form all along.
 
 ### Security
 
+- **On Windows, `send` no longer runs a GnuPG found in the current folder.** GnuPG is taken only from the folders
+  PATH names in full, and started by its full path. Update if you sign or encrypt reports on Windows.
 - **glibc CVE-2026-146838 is accepted: no locale in the image uses CP1255 or CP1258.** Trivy reported
   it on 2026-12-23 against libc6 and libc-bin 2.41-12+deb13u6. The flaw needs one of those locales to
   be selected, and the image has only C, C.utf8 and POSIX. Debian has no fix in trixie. Review by
@@ -1992,7 +1998,8 @@ and `tests/test_version_contract.py` has been enforcing the real form all along.
   a file with one domain per line.
 - Color-coded Rich terminal output.
 
-[Unreleased]: https://github.com/maksimtech/mailradar/compare/v2026.49...HEAD
+[Unreleased]: https://github.com/maksimtech/mailradar/compare/v2026.49.1...HEAD
+[2026.49.1]: https://github.com/maksimtech/mailradar/compare/v2026.49...v2026.49.1
 [2026.49]: https://github.com/maksimtech/mailradar/compare/v2026.48...v2026.49
 [2026.48]: https://github.com/maksimtech/mailradar/compare/v2026.47.1...v2026.48
 [2026.47.1]: https://github.com/maksimtech/mailradar/compare/v2026.47...v2026.47.1
