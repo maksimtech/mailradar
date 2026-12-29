@@ -2,9 +2,12 @@
 Tests for MailRadar sender module.
 Uses mocks to avoid real SMTP connections and GPG interactions.
 """
+import os
 import secrets
 import shutil
+import sys
 import tempfile
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -40,8 +43,25 @@ def make_gpg_result(found=False, uid=None, verified=True):
     return result
 
 
+@pytest.fixture
+def gpg_in_path(tmp_path, monkeypatch):
+    """An empty file named gpg in the only folder of PATH: enough to be found, and the mocks start nothing."""
+    program = tmp_path / ("gpg.exe" if sys.platform == "win32" else "gpg")
+    program.touch(mode=0o755)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    return program
+
+
+def _program(call) -> str:
+    """The name of the program a mocked subprocess.run was given; its path must be a full one."""
+    program = call.args[0][0]
+    assert os.path.isabs(program)
+    return Path(program).stem
+
+
 # ─── _encrypt_with_gpg ──────────────────────────────────────────────────────
 
+@pytest.mark.usefixtures("gpg_in_path")
 def test_encrypt_with_gpg_success():
     with patch("subprocess.run") as mock_run:
         mock_run.return_value = MagicMock(
@@ -53,6 +73,7 @@ def test_encrypt_with_gpg_success():
         assert "PGP MESSAGE" in result
 
 
+@pytest.mark.usefixtures("gpg_in_path")
 def test_encrypt_with_gpg_failure():
     with patch("subprocess.run") as mock_run:
         mock_run.return_value = MagicMock(returncode=1, stdout=b"")
@@ -60,6 +81,7 @@ def test_encrypt_with_gpg_failure():
         assert result is None
 
 
+@pytest.mark.usefixtures("gpg_in_path")
 def test_encrypt_with_gpg_timeout():
     import subprocess
     with patch("subprocess.run", side_effect=subprocess.TimeoutExpired("gpg", 30)):
@@ -67,6 +89,7 @@ def test_encrypt_with_gpg_timeout():
         assert result is None
 
 
+@pytest.mark.usefixtures("gpg_in_path")
 def test_encrypt_with_gpg_not_found():
     with patch("subprocess.run", side_effect=FileNotFoundError):
         result = _encrypt_with_gpg("test report", "test@example.com")
@@ -75,6 +98,7 @@ def test_encrypt_with_gpg_not_found():
 
 # ─── _sign_with_gpg ─────────────────────────────────────────────────────────
 
+@pytest.mark.usefixtures("gpg_in_path")
 def test_sign_with_gpg_success():
     with patch("getpass.getpass", return_value="test_passphrase"), \
          patch("subprocess.run") as mock_run:
@@ -87,6 +111,7 @@ def test_sign_with_gpg_success():
         assert "PGP SIGNED MESSAGE" in result
 
 
+@pytest.mark.usefixtures("gpg_in_path")
 def test_sign_with_gpg_failure():
     with patch("getpass.getpass", return_value="wrong_passphrase"), \
          patch("subprocess.run") as mock_run:
@@ -273,13 +298,14 @@ def test_send_report_with_sign():
 FAKE_KEY = "-----BEGIN PGP PUBLIC KEY BLOCK-----\nabc\n-----END PGP PUBLIC KEY BLOCK-----\n"
 
 
+@pytest.mark.usefixtures("gpg_in_path")
 def test_encrypt_with_public_key_imports_into_temp_keyring():
     with patch("subprocess.run") as mock_run:
         mock_run.return_value = MagicMock(returncode=0, stdout=b"-----BEGIN PGP MESSAGE-----\n")
         result = _encrypt_with_gpg("report", "security@example.com", FAKE_KEY)
 
     assert result is not None
-    gpg_calls = [c for c in mock_run.call_args_list if c.args[0][0] == "gpg"]
+    gpg_calls = [c for c in mock_run.call_args_list if _program(c) == "gpg"]
     assert len(gpg_calls) == 2
     import_cmd = gpg_calls[0].args[0]
     encrypt_cmd = gpg_calls[1].args[0]
@@ -290,13 +316,14 @@ def test_encrypt_with_public_key_imports_into_temp_keyring():
     assert encrypt_cmd[encrypt_cmd.index("--trust-model") + 1] == "always"
 
 
+@pytest.mark.usefixtures("gpg_in_path")
 def test_encrypt_with_public_key_import_failure():
     with patch("subprocess.run") as mock_run:
         mock_run.return_value = MagicMock(returncode=2, stdout=b"")
         result = _encrypt_with_gpg("report", "security@example.com", FAKE_KEY)
     assert result is None
     # The import, and nothing after it but gpgconf stopping what it started
-    assert [c.args[0][0] for c in mock_run.call_args_list] == ["gpg", "gpgconf"]
+    assert [_program(c) for c in mock_run.call_args_list] == ["gpg", "gpgconf"]
 
 
 def test_send_report_passes_fetched_key_to_encryption():
@@ -394,6 +421,7 @@ def test_encrypt_with_fetched_key_real_gpg():
 
 # ─── gpg stays local and leaves nothing running ──────────────────────────────
 
+@pytest.mark.usefixtures("gpg_in_path")
 def test_encryption_never_lets_gpg_look_for_keys_on_the_network():
     """gpg's default `auto-key-locate local,wkd` sends an unusable key's address to WKD
     (openpgpkey.<domain>), through a dirmngr left running after the homedir is gone."""
@@ -401,13 +429,15 @@ def test_encryption_never_lets_gpg_look_for_keys_on_the_network():
         mock_run.return_value = MagicMock(returncode=0, stdout=b"-----BEGIN PGP MESSAGE-----\n")
         _encrypt_with_gpg("report", "security@example.com", FAKE_KEY)
 
-    commands = [c.args[0] for c in mock_run.call_args_list]
-    gpg_commands = [c for c in commands if c[0] == "gpg"]
+    gpg_commands = [c.args[0] for c in mock_run.call_args_list if _program(c) == "gpg"]
+    assert len(gpg_commands) == 2
     for command in gpg_commands:
         assert command[command.index("--auto-key-locate") + 1] == "clear,local"
         assert "--no-auto-key-retrieve" in command
     homedir = gpg_commands[0][gpg_commands[0].index("--homedir") + 1]
-    assert commands[-1] == ["gpgconf", "--homedir", homedir, "--kill", "all"]
+    last = mock_run.call_args_list[-1]
+    assert _program(last) == "gpgconf"
+    assert last.args[0][1:] == ["--homedir", homedir, "--kill", "all"]
 
 
 def _dirmngrs() -> dict[int, str]:
