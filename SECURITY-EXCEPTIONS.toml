@@ -733,3 +733,36 @@ database, and takes none from outside. The measurements are at the head of the \
 sqlite3 block.
 """
 review_by = "2027-03-31"
+
+[[exception]]
+id = "CVE-2026-159452"
+where = "sqlite3 3.46.1-7+deb13u2 (libsqlite3-0), python slim-trixie base image"
+why = """
+SQLite before 3.55.0: an FTS5 heap buffer overflow in \
+fts5PoslistFilterCallback(), reached by a column-filtered MATCH query on a \
+malformed FTS5 index, in a database file the attacker supplies or through \
+SQL that writes the FTS5 shadow tables (CVE record of 2026-12-24).
+
+No `source`, on purpose. Trivy rated it high on 2026-12-31 (code-scanning \
+alert 174); Docker Scout reads the same package and may report it at any \
+scan. An entry tied to Trivy would leave Docker Scout's alert unexplained, \
+and the reason is the same whoever reports it.
+
+Debian, read on 2027-01-01: trixie is vulnerable, no-dsa, "Minor issue"; \
+fixed in forky and sid at 3.55.0-1. The function is in 3.46.1, and the \
+image's library runs a column-filtered MATCH query.
+
+Present, loaded by gpg, and not reached. gpg is linked to the library, so \
+"not loaded" would be false here: the reason is that gpg gives it nothing to \
+do. Measured on 2027-01-01 in the image built that day from main (904bf89), \
+on amd64 and arm64, by recording the libraries of every process and every \
+database opened or SQL text given to SQLite: 38 runs, which cover the five \
+commands, encryption to one sound and 30 malformed keys, and a signature. \
+Only gpg had the library loaded, no database was opened and no SQL was run. \
+GnuPG opens a database of its own only when it is set to use the TOFU trust \
+model or keyboxd, and in those runs it was not. Both were run as controls, \
+and their SQL was recorded: none of it names FTS5 or MATCH. A Python that \
+runs a column-filtered MATCH was seen too. See also the head of the sqlite3 \
+block.
+"""
+review_by = "2027-03-31"

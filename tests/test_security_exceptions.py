@@ -400,6 +400,20 @@ def test_docker_scout_reporting_the_sqlite_cves_again_fails_the_build():
     assert all(a["tool"]["name"] == "Docker Scout" for a in verdict.unexplained)
 
 
+@pytest.mark.parametrize("scanners", [["Docker Scout"], ["Trivy"], ["Docker Scout", "Trivy"]])
+def test_the_sqlite_poslist_flaw_is_explained_whichever_scanner_reports_it(scanners):
+    """CVE-2026-159452 turned main red when Trivy rated it high, on 2026-12-31 (code-scanning
+    alert 174). The reason is about the library, not about who reports it, so its entry names
+    no scanner: one tied to Trivy would turn the build red the day Docker Scout reports it."""
+    entries = [entry for entry in _real_entries() if entry.id == "CVE-2026-159452"]
+    alerts = [alert(n, "CVE-2026-159452", tool=tool) for n, tool in enumerate(scanners, 1)]
+
+    verdict = review(alerts, entries, today=TODAY)
+
+    assert [(a["tool"]["name"], a["rule"]["id"]) for a in verdict.unexplained] == []
+    assert len(entries) == 1 and verdict.unused == []
+
+
 # `no-dsa` is Debian's "too minor for a security advisory", and the fix can still
 # come with a point release (the tracker's `next_point_update`); only `ignored`
 # rules it out. A reason that reads no-dsa as "never" is wrong on its face and

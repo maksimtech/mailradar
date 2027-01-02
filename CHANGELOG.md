@@ -12,6 +12,11 @@ and `tests/test_version_contract.py` has been enforcing the real form all along.
 
 ## [Unreleased]
 
+### Security
+
+- **SQLite FTS5 CVE-2026-159452 is accepted: gpg loads the library and runs no SQL.** Debian has no fix in
+  trixie. The entry names no scanner, so it covers both Docker Scout and Trivy. Review by 2027-03-31.
+
 ## [2026.49.1] - 2026-12-29
 
 ### Fixed
